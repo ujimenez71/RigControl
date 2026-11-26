@@ -22,6 +22,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     private DeviceViewModel? _selected;
     private string _status = "";
     private bool _paused;
+    private bool _editingNames;
 
     public MonitorViewModel() => _timer.Tick += (_, _) => Tick();
 
@@ -37,6 +38,14 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     /// <summary>Vuelve a leer la foto del mando elegido (tras cambiarla en «Fotos de los mandos»).</summary>
     public void ReloadPhoto() => Selected?.EnsurePhoto(force: true);
     public string Status { get => _status; private set => Set(ref _status, value); }
+
+    /// <summary>
+    /// Modo «Editar nombres»: un campo por eje, hat y botón. Pulsar un control de un mando lo elige y lleva a su campo.
+    /// </summary>
+    public bool EditingNames { get => _editingNames; set => Set(ref _editingNames, value); }
+
+    /// <summary>Al editar nombres: hay que llevar el foco al campo de esta entrada (del mando elegido).</summary>
+    public event Action<InputViewModel>? FocusInput;
 
     /// <summary>Con el registro en pausa se siguen viendo los mandos, pero no se anotan cambios.</summary>
     public bool Paused { get => _paused; set => Set(ref _paused, value); }
@@ -59,7 +68,12 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
 
         _monitor = DeviceMonitor.Open(_di, _window);
         var catalog = DeviceCatalog.Load();
-        foreach (var d in _monitor.Devices) Devices.Add(new DeviceViewModel(d, catalog.Find(d.Key)));
+        foreach (var d in _monitor.Devices)
+        {
+            var vm = new DeviceViewModel(d, catalog.Find(d.Key));
+            vm.InputTouched += OnInputTouched;
+            Devices.Add(vm);
+        }
         Selected = Devices.FirstOrDefault(d => d.Key == previous) ?? Devices.FirstOrDefault();
 
         Status = $"{Devices.Count} dispositivo(s) abiertos en modo compartido a ~60 Hz." +
@@ -96,6 +110,13 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         // Primer segundo: DirectInput da ceros hasta que llega el estado real; solo se fija la base.
         var log = now >= 1000 && !Paused;
         foreach (var d in Devices) d.Update(now, log, AddLog);
+    }
+
+    private void OnInputTouched(DeviceViewModel device, InputViewModel input)
+    {
+        if (!EditingNames) return;
+        Selected = device;
+        FocusInput?.Invoke(input);
     }
 
     private void AddLog(string text)

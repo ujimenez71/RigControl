@@ -95,6 +95,18 @@
         <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#1A9460" />
         <SolidColorBrush x:Key="ProgressBarForeground" Color="{StaticResource HudGreenColor}" />
         <SolidColorBrush x:Key="ProgressBarIndicatorAnimatedFill" Color="{StaticResource HudGreenColor}" />
+        <!-- Campos de texto con el foco: raya de abajo y selección (salían con el acento de Windows) -->
+        <LinearGradientBrush x:Key="TextControlElevationBorderFocusedBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
+            <LinearGradientBrush.RelativeTransform>
+                <ScaleTransform CenterY="0.5" ScaleY="-1" />
+            </LinearGradientBrush.RelativeTransform>
+            <GradientStop Offset="1.0" Color="#3DD68C" />
+            <GradientStop Offset="1.0" Color="#14FFFFFF" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="#3DD68C" />
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#3DD68C" />
+        <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#15804F" />
+        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#15804F" />
 
         <!-- Lo que usan las pantallas con SystemColors (acento y bordes de los paneles) -->
         <SolidColorBrush x:Key="{x:Static SystemColors.AccentColorBrushKey}" Color="#15804F" />

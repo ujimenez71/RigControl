@@ -41,6 +41,20 @@ public sealed class CatalogEntry
             return $"{axis} {part[op..]} %";
         return null;
     }
+
+    /// <summary>
+    /// Pone el nombre de una entrada ("b13", "hat1", "x"), o lo quita si viene vacío. Devuelve si cambió algo.
+    /// </summary>
+    public bool SetInputLabel(string part, string? name)
+    {
+        part = part.Trim().ToLowerInvariant();
+        name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        if (name is null) return Inputs is not null && Inputs.Remove(part);
+        Inputs ??= [];
+        if (Inputs.TryGetValue(part, out var old) && old == name) return false;
+        Inputs[part] = name;
+        return true;
+    }
 }
 
 /// <summary>
@@ -106,6 +120,41 @@ public sealed class DeviceCatalog
             ["b31"] = "Magnetos OFF", ["b32"] = "Magnetos R", ["b33"] = "Magnetos L", ["b34"] = "Magnetos BOTH",
             ["b35"] = "Magnetos START", ["hat1"] = "Empuñ. izq. · hat",
         },
+        // Moza MH16 con todos los hats en modo botones de Pit House (verificado el 04/11/2026). Nombres por posición,
+        // no por función: el mismo stick sirve de cíclico y de stick de jet.
+        ["346E:1000"] = new()
+        {
+            ["b1"] = "Gatillo · primer tope", ["b6"] = "Gatillo · a fondo",
+            ["b2"] = "Botón de arriba del todo", ["b5"] = "Botón del lado derecho",
+            ["b20"] = "Hat de arriba ↑", ["b21"] = "Hat de arriba →", ["b22"] = "Hat de arriba ↓", ["b23"] = "Hat de arriba ←",
+            ["b24"] = "Hat de arriba · centro",
+            ["b28"] = "Hat del pulgar ↑", ["b29"] = "Hat del pulgar →", ["b30"] = "Hat del pulgar ↓", ["b31"] = "Hat del pulgar ←",
+            ["b11"] = "Hat bajo el pulgar ↑", ["b12"] = "Hat bajo el pulgar →", ["b13"] = "Hat bajo el pulgar ↓",
+            ["b14"] = "Hat bajo el pulgar ←",
+            ["b7"] = "Hat central ↑", ["b8"] = "Hat central →", ["b9"] = "Hat central ↓", ["b10"] = "Hat central ←",
+            ["b15"] = "Hat izquierdo ↑", ["b16"] = "Hat izquierdo →", ["b17"] = "Hat izquierdo ↓", ["b18"] = "Hat izquierdo ←",
+            ["b19"] = "Hat izquierdo · centro",
+            ["b26"] = "Basculante ↑", ["b25"] = "Basculante ↓",
+        },
+        // Colectivo VPC Rotor TCS PLUS, réplica del del AH-64D: rótulos del real (verificado con DCS el 03-04/11/2026).
+        ["3344:832E"] = new()
+        {
+            ["x"] = "Colectivo", ["y"] = "Palanca de fricción", ["rx"] = "Cursor X", ["ry"] = "Cursor Y",
+            ["b3"] = "FCR Scan Size ↑ (Z)", ["b4"] = "FCR Scan Size → (W)", ["b5"] = "FCR Scan Size ↓ (M)",
+            ["b6"] = "FCR Scan Size ← (N)", ["b2"] = "FCR Scan Size · centro",
+            ["b8"] = "FCR Mode ↑ (GTM)", ["b9"] = "FCR Mode → (RMAP)", ["b10"] = "FCR Mode ↓ (ATM)",
+            ["b11"] = "FCR Mode ← (TPM)", ["b7"] = "FCR Mode · centro",
+            ["b14"] = "Sight Select ↑ (HMD)", ["b15"] = "Sight Select → (TADS)", ["b16"] = "Sight Select ↓ (LINK)",
+            ["b17"] = "Sight Select ← (FCR)", ["b21"] = "Sight Select · centro",
+            ["b12"] = "Cursor Enter", ["b18"] = "Cursor Display", ["b19"] = "Gatillo (Alt. Cursor Enter)",
+            ["b20"] = "CUED Search", ["b22"] = "FCR Scan S", ["b23"] = "FCR Scan C", ["b24"] = "Missile Advance",
+            ["b26"] = "B/S · PLRT", ["b27"] = "B/S · Boresight",
+            ["b28"] = "Foco ON", ["b29"] = "Foco STOW", ["b31"] = "Foco ↑ (EXT)", ["b33"] = "Foco ↓ (RET)",
+            ["b34"] = "Foco ← (L)", ["b32"] = "Foco → (R)",
+            ["b35"] = "Jettison", ["b37"] = "NVS Select TADS", ["b38"] = "NVS Select PNVS",
+            ["b41"] = "Estabilizador NU", ["b40"] = "Estabilizador ND", ["b39"] = "Estabilizador reset",
+            ["b42"] = "BUCS", ["b43"] = "CHOP", ["b44"] = "Bloqueo de rueda de cola",
+        },
     };
 
     public List<CatalogEntry> Devices { get; set; } = [];
@@ -127,10 +176,48 @@ public sealed class DeviceCatalog
     {
         path ??= DefaultPath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
+        // Temporal + renombrar: un corte a medias no deja el catálogo vacío.
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptions));
+        File.Move(tmp, path, overwrite: true);
     }
 
     public CatalogEntry? Find(string key) => Devices.FirstOrDefault(d => d.Key == key);
+
+    /// <summary>
+    /// El dispositivo de esa clave, o uno nuevo con el alias y los nombres de fábrica (la app no escanea:
+    /// un mando abierto puede no estar aún en el catálogo).
+    /// </summary>
+    public CatalogEntry GetOrAdd(string key, string productName)
+    {
+        if (Find(key) is { } existing) return existing;
+        var parts = key.Split(':', 3);
+        int.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out var vid);
+        var pid = 0;
+        if (parts.Length > 1) int.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out pid);
+        var (alias, tags) = Defaults.TryGetValue($"{vid:X4}:{pid:X4}", out var d) ? d : (productName, Array.Empty<string>());
+        var entry = new CatalogEntry
+        {
+            Key = key, Alias = alias, Tags = [.. tags], ProductName = productName,
+            Vid = $"{vid:X4}", Pid = $"{pid:X4}", Serial = parts.Length > 2 ? parts[2] : null,
+            LastSeenUtc = DateTime.UtcNow, Inputs = DefaultInputsFor(vid, pid),
+        };
+        Devices.Add(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Cambia el nombre de una entrada en devices.json (vacío = sin nombre). Lee el archivo de nuevo justo antes,
+    /// para no pisar lo que se haya editado a mano entretanto. Devuelve el dispositivo tal como queda.
+    /// </summary>
+    public static CatalogEntry RenameInput(string key, string productName, string part, string? name, string? path = null)
+    {
+        var catalog = Load(path);
+        var added = catalog.Find(key) is null;
+        var entry = catalog.GetOrAdd(key, productName);
+        if (entry.SetInputLabel(part, name) | added) catalog.Save(path);
+        return entry;
+    }
 
     /// <summary>Añade dispositivos nuevos y actualiza los conocidos sin tocar alias ni etiquetas.</summary>
     public (int Added, int Updated) Merge(IEnumerable<ScannedDevice> scanned)

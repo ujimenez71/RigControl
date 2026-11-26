@@ -5,6 +5,51 @@
              x:Name="Root">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- Visibles solo en el modo «Editar nombres» (o solo fuera de él) -->
+        <Style x:Key="ShowWhenEditing" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.EditingNames, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="HideWhenEditing" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.EditingNames, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EditNameBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="ToolTip" Value="{Binding Part}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.EditingNames, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Casilla de un botón: se enciende al pulsarlo; raya ámbar debajo si tiene nombre -->
+        <DataTemplate x:Key="ButtonTile" DataType="{x:Type vm:ButtonViewModel}">
+            <Grid Width="40" Height="30">
+                <Border x:Name="Tile" CornerRadius="4" BorderThickness="1" Background="Transparent"
+                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
+                    <TextBlock x:Name="Num" Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Rectangle Height="2" Margin="8,0,8,3" VerticalAlignment="Bottom" Fill="{StaticResource AmberBrush}"
+                           Visibility="{Binding HasLabel, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPressed}" Value="True">
+                    <Setter TargetName="Tile" Property="Background" Value="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" />
+                    <Setter TargetName="Num" Property="Foreground" Value="White" />
+                    <Setter TargetName="Num" Property="FontWeight" Value="Bold" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid Margin="16">
@@ -68,12 +113,24 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding Selected}">
-                <StackPanel>
+            <ScrollViewer x:Name="Detail" Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding Selected}"
+                          PreviewKeyDown="Detail_PreviewKeyDown">
+                <StackPanel Margin="0,0,16,0">
                     <TextBlock Text="{Binding DisplayName}" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock Opacity="0.7">
                         <Run Text="{Binding ProductName, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Key, Mode=OneWay}" />
                     </TextBlock>
+
+                    <!-- Nombres de las entradas (devices.json) -->
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ToggleButton Content="Editar nombres" Padding="12,5"
+                                      IsChecked="{Binding DataContext.EditingNames, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                      ToolTip="Pon nombre a los ejes, hats y botones de este mando (se guardan en devices.json y se ven en perfiles, editor y hoja de mandos)" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource ShowWhenEditing}" TextWrapping="Wrap" Opacity="0.75" Margin="0,8,0,0"
+                               Text="Escribe el nombre de cada entrada: se guarda al salir del campo o con Intro (Esc deshace; vacío = sin nombre). Pulsa un botón o mueve un hat de cualquier mando para ir a su campo." />
+                    <TextBlock Text="{Binding RenameError}" Foreground="OrangeRed" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Visibility="{Binding HasRenameError, Converter={StaticResource BoolToVisibility}}" />
 
                     <!-- Ejes -->
                     <TextBlock Text="Ejes" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,6" />
@@ -89,21 +146,27 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <ItemsControl ItemsSource="{Binding Axes}">
+                    <ItemsControl x:Name="AxesList" ItemsSource="{Binding Axes}" Grid.IsSharedSizeScope="True">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:AxisViewModel}">
                                 <Grid Margin="0,3">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="AxisLabel" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="70" />
                                         <ColumnDefinition Width="60" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
+                                    <TextBlock Grid.Column="1" Text="{Binding Label}" MaxWidth="220" Margin="0,0,12,0" Opacity="0.8"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Tip}"
+                                               Style="{StaticResource HideWhenEditing}" />
+                                    <TextBox Grid.Column="1" Text="{Binding Label}" Width="220" Margin="0,0,12,0" VerticalAlignment="Center"
+                                             Style="{StaticResource EditNameBox}" />
+                                    <ProgressBar Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
                                                  Height="10" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2" Text="{Binding PercentText}" TextAlignment="Right" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="3" Text="{Binding Raw}" TextAlignment="Right" Opacity="0.55"
+                                    <TextBlock Grid.Column="3" Text="{Binding PercentText}" TextAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="4" Text="{Binding Raw}" TextAlignment="Right" Opacity="0.55"
                                                VerticalAlignment="Center" />
                                 </Grid>
                             </DataTemplate>
@@ -122,7 +185,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <ItemsControl ItemsSource="{Binding Hats}">
+                    <ItemsControl x:Name="HatsList" ItemsSource="{Binding Hats}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -132,17 +195,22 @@
                             <DataTemplate DataType="{x:Type vm:HatViewModel}">
                                 <Border Padding="12,6" Margin="0,0,8,8" CornerRadius="4" BorderThickness="1"
                                         BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
-                                    <TextBlock FontSize="14">
-                                        <Run Text="Hat" /><Run Text="{Binding Number, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Text, Mode=OneWay}" FontWeight="SemiBold" />
-                                    </TextBlock>
+                                    <StackPanel>
+                                        <TextBlock FontSize="14">
+                                            <Run Text="Hat" /><Run Text="{Binding Number, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Text, Mode=OneWay}" FontWeight="SemiBold" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Label}" Opacity="0.8" MaxWidth="220" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Tip}" Style="{StaticResource HideWhenEditing}" />
+                                        <TextBox Text="{Binding Label}" Width="200" Margin="0,6,0,0" Style="{StaticResource EditNameBox}" />
+                                    </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- Botones -->
+                    <!-- Botones: casillas que se encienden; al editar nombres, casilla + campo -->
                     <TextBlock Text="Botones" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,6" />
-                    <ItemsControl ItemsSource="{Binding Buttons}">
+                    <ItemsControl ItemsSource="{Binding Buttons}" Style="{StaticResource HideWhenEditing}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -150,32 +218,24 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:ButtonViewModel}">
-                                <Border Width="40" Height="30" Margin="0,0,4,4" CornerRadius="4" BorderThickness="1"
-                                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                                                    <Setter Property="Background"
-                                                            Value="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                                                        <Setter Property="Foreground" Value="White" />
-                                                        <Setter Property="FontWeight" Value="Bold" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </Border>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ButtonTile}" Margin="0,0,4,4"
+                                                ToolTip="{Binding Tip}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl x:Name="ButtonsEdit" ItemsSource="{Binding Buttons}" Style="{StaticResource ShowWhenEditing}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ButtonViewModel}">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ButtonTile}" Margin="0,0,6,0"
+                                                    VerticalAlignment="Center" Focusable="False" />
+                                    <TextBox Text="{Binding Label}" Width="200" VerticalAlignment="Center" Style="{StaticResource EditNameBox}" />
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

@@ -6,7 +6,48 @@ using RigControl.Core.Sheets;
 
 namespace RigControl.ViewModels;
 
-public sealed class AxisViewModel(string name) : ObservableObject
+/// <summary>
+/// Una entrada del mando con nombre editable ("b13", "hat1", "x"). Al cambiar Label se guarda en devices.json
+/// (lo hace el DeviceViewModel; vacío = sin nombre).
+/// </summary>
+public abstract class InputViewModel(string part, Action<InputViewModel, string?> rename) : ObservableObject
+{
+    private string? _label;
+
+    /// <summary>Nombre de la entrada en los perfiles y en devices.json ("b13", "hat1", "x").</summary>
+    public string Part { get; } = part;
+
+    /// <summary>Nombre puesto por el usuario (o de fábrica); null = sin nombre.</summary>
+    public string? Label
+    {
+        get => _label;
+        set
+        {
+            var clean = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (clean == _label) { Raise(nameof(Label)); return; } // vuelve a poner el texto recortado en el campo
+            rename(this, clean);
+        }
+    }
+
+    public bool HasLabel => _label is not null;
+
+    /// <summary>"b13 · ALT ON", o solo "b13".</summary>
+    public string Tip => _label is null ? Part : $"{Part} · {_label}";
+
+    /// <summary>Pone el nombre sin guardarlo (al cargar o tras guardarlo).</summary>
+    internal void SetLabel(string? label)
+    {
+        _label = label;
+        Raise(nameof(Label));
+        Raise(nameof(HasLabel));
+        Raise(nameof(Tip));
+    }
+
+    /// <summary>Para el registro: " (ALT ON)" o nada.</summary>
+    internal string LogSuffix => _label is null ? "" : $" ({_label})";
+}
+
+public sealed class AxisViewModel(string name, Action<InputViewModel, string?> rename) : InputViewModel(name.ToLowerInvariant(), rename)
 {
     private int _raw;
     private double _percent;
@@ -20,14 +61,14 @@ public sealed class AxisViewModel(string name) : ObservableObject
     internal int LoggedRaw;
 }
 
-public sealed class ButtonViewModel(int number) : ObservableObject
+public sealed class ButtonViewModel(int number, Action<InputViewModel, string?> rename) : InputViewModel($"b{number}", rename)
 {
     private bool _isPressed;
     public int Number { get; } = number;
     public bool IsPressed { get => _isPressed; set => Set(ref _isPressed, value); }
 }
 
-public sealed class HatViewModel(int number) : ObservableObject
+public sealed class HatViewModel(int number, Action<InputViewModel, string?> rename) : InputViewModel($"hat{number}", rename)
 {
     private int _value = -1;
     public int Number { get; } = number;
@@ -72,7 +113,8 @@ public sealed class DeviceViewModel : ObservableObject
     private bool _isActive;
     private bool _ok = true;
 
-    private readonly CatalogEntry? _entry;
+    private CatalogEntry? _entry;
+    private string? _renameError;
     private bool _photoLoaded;
     private BitmapSource? _photo;
 
@@ -81,9 +123,39 @@ public sealed class DeviceViewModel : ObservableObject
         _device = device;
         _entry = entry;
         Manufacturer = DeviceManufacturer.ForKey(device.Key);
-        Axes = [.. device.AxisIndices.Select(i => new AxisViewModel(MonitoredDevice.AxisNames[i]))];
-        Buttons = [.. Enumerable.Range(1, device.ButtonCount).Select(n => new ButtonViewModel(n))];
-        Hats = [.. Enumerable.Range(1, device.PovCount).Select(n => new HatViewModel(n))];
+        Axes = [.. device.AxisIndices.Select(i => new AxisViewModel(MonitoredDevice.AxisNames[i], Rename))];
+        Buttons = [.. Enumerable.Range(1, device.ButtonCount).Select(n => new ButtonViewModel(n, Rename))];
+        Hats = [.. Enumerable.Range(1, device.PovCount).Select(n => new HatViewModel(n, Rename))];
+        foreach (var i in AllInputs) i.SetLabel(entry?.Inputs?.GetValueOrDefault(i.Part));
+    }
+
+    private IEnumerable<InputViewModel> AllInputs => Axes.Cast<InputViewModel>().Concat(Hats).Concat(Buttons);
+
+    // ------------------------------------------------------------ nombres de las entradas
+
+    /// <summary>Error al guardar el último nombre (devices.json bloqueado...), o null.</summary>
+    public string? RenameError { get => _renameError; private set { if (Set(ref _renameError, value)) Raise(nameof(HasRenameError)); } }
+    public bool HasRenameError => _renameError is not null;
+
+    /// <summary>Se ha pulsado un botón o movido un hat (para ir a su nombre al editarlos).</summary>
+    public event Action<DeviceViewModel, InputViewModel>? InputTouched;
+
+    /// <summary>Guarda el nombre en devices.json y lo pone en la entrada (y en los marcadores de la foto).</summary>
+    private void Rename(InputViewModel input, string? label)
+    {
+        try
+        {
+            _entry = DeviceCatalog.RenameInput(Key, ProductName, input.Part, label);
+            RenameError = null;
+            // Por si devices.json cambió a mano entretanto: todas las entradas como quedan en el archivo.
+            foreach (var i in AllInputs) i.SetLabel(_entry.Inputs?.GetValueOrDefault(i.Part));
+            if (_photoLoaded && PhotoMarkers.Count > 0) EnsurePhoto(force: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            RenameError = $"No se pudo guardar el nombre de {input.Part}: {ex.Message}";
+            input.SetLabel(input.Label); // deja el campo como estaba
+        }
     }
 
     public string Name => _device.Name;
@@ -221,7 +293,7 @@ public sealed class DeviceViewModel : ObservableObject
             if (Math.Abs(raw - a.LoggedRaw) < AxisLogThreshold) continue;
             a.LoggedRaw = raw;
             changed = true;
-            addLog($"{DisplayName}  Eje {a.Name,-2} {raw,6}  ({a.Percent,5:0.0} %)");
+            addLog($"{DisplayName}  Eje {a.Name,-2} {raw,6}  ({a.Percent,5:0.0} %){a.LogSuffix}");
         }
 
         for (var i = 0; i < Buttons.Count; i++)
@@ -232,7 +304,8 @@ public sealed class DeviceViewModel : ObservableObject
             b.IsPressed = pressed;
             if (!log) continue;
             changed = true;
-            addLog($"{DisplayName}  Botón {b.Number,3} {(pressed ? "PULSADO" : "suelto")}");
+            addLog($"{DisplayName}  Botón {b.Number,3} {(pressed ? "PULSADO" : "suelto")}{b.LogSuffix}");
+            if (pressed) InputTouched?.Invoke(this, b);
         }
 
         for (var i = 0; i < Hats.Count; i++)
@@ -242,7 +315,8 @@ public sealed class DeviceViewModel : ObservableObject
             h.Value = _device.Povs[i];
             if (!log) continue;
             changed = true;
-            addLog($"{DisplayName}  Hat {h.Number} {h.Text}");
+            addLog($"{DisplayName}  Hat {h.Number} {h.Text}{h.LogSuffix}");
+            if (h.Value >= 0) InputTouched?.Invoke(this, h);
         }
 
         if (changed) _lastActivity = nowMs;

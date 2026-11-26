@@ -58,6 +58,36 @@ internal static class DescribeTests
             Console.WriteLine($"{(good ? "OK  " : "FALLO")} entrada {part} -> {got ?? "(sin nombre)"}");
             if (!good) fails++;
         }
+
+        // Renombrar entradas (pantalla Dispositivos): poner, cambiar, quitar, mando que aún no estaba en el catálogo
+        var catPath = Path.Combine(Path.GetTempPath(), $"rigcontrol-devices-{Guid.NewGuid():N}.json");
+        try
+        {
+            var cat = new RigControl.Core.DeviceCatalog();
+            cat.Devices.Add(new RigControl.Core.CatalogEntry { Key = "3344:832E", Alias = "Colectivo a mano", ProductName = "VPC",
+                Tags = ["helo"], Inputs = new() { ["b3"] = "Viejo" } });
+            cat.Save(catPath);
+            void Expect(string what, bool cond)
+            {
+                Console.WriteLine($"{(cond ? "OK  " : "FALLO")} {what}");
+                if (!cond) fails++;
+            }
+            var r1 = RigControl.Core.DeviceCatalog.RenameInput("3344:832E", "VPC", "B12", "  Chaff  ", catPath);
+            Expect("renombrar b12 (recorta y pasa a minúsculas)", r1.Inputs!["b12"] == "Chaff" && r1.Inputs["b3"] == "Viejo");
+            RigControl.Core.DeviceCatalog.RenameInput("3344:832E", "VPC", "b3", "", catPath);
+            RigControl.Core.DeviceCatalog.RenameInput("3344:832E", "VPC", "x", "Colectivo", catPath);
+            var again = RigControl.Core.DeviceCatalog.Load(catPath).Find("3344:832E")!;
+            Expect("vacío quita el nombre; alias y tags se conservan",
+                !again.Inputs!.ContainsKey("b3") && again.Inputs["x"] == "Colectivo" && again.Alias == "Colectivo a mano" && again.Tags.SequenceEqual(["helo"]));
+            var bravo = RigControl.Core.DeviceCatalog.RenameInput("294B:1901", "Bravo Throttle", "b9", "Flaps", catPath);
+            Expect("mando nuevo: alias y nombres de fábrica + el nuevo",
+                bravo.Alias == "Bravo" && bravo.Vid == "294B" && bravo.Pid == "1901" && bravo.Inputs!["b8"] == "AP" && bravo.Inputs["b9"] == "Flaps"
+                && RigControl.Core.DeviceCatalog.Load(catPath).Devices.Count == 2);
+            var serial = RigControl.Core.DeviceCatalog.RenameInput("1234:ABCD:SN01", "Raro", "hat1", "Trim", catPath);
+            Expect("mando con número de serie", serial is { Alias: "Raro", Serial: "SN01", Pid: "ABCD" } && serial.InputLabel("hat1.up") == "Trim ↑");
+            Expect("sin archivo .tmp", !File.Exists(catPath + ".tmp"));
+        }
+        finally { File.Delete(catPath); }
         return fails;
     }
 }

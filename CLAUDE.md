@@ -433,6 +433,15 @@ comprobar un perfil o saber qué control es cada interruptor; con `run` a la vez
   (`Core/DeviceManufacturer`: tabla por VID -MOZA, WinWing, Virpil, Honeycomb...- o la cadena Manufacturer del USB; no
   se repite si el alias ya lo lleva) y, bajo los botones, la foto de «Fotos de los mandos» con sus marcadores encendidos
   en directo (botones; hats por dirección o enteros; ejes sin encender); «Fotos del mando…» abre esa ventana en el mando.
+  Renombrar entradas (26/11/2026, escenarios en `DescribeTests` + pantalla comprobada fuera de pantalla con los mandos reales; SIN probar
+  aún por el usuario): botón «Editar nombres» = un campo por eje, hat y botón (se guarda al salir del campo o con Intro, Esc deshace, vacío
+  = sin nombre); pulsar un botón o mover un hat de CUALQUIER mando lo elige y lleva el foco a su campo. `DeviceCatalog.RenameInput` relee
+  devices.json justo antes (no pisa lo editado a mano), añade el mando si no estaba (alias y nombres de fábrica, `GetOrAdd`) y guarda con
+  temporal + renombrar. Fuera del modo: nombre junto a cada eje y hat, raya ámbar bajo los botones con nombre (nombre en el tooltip), y el
+  registro de cambios lo añade entre paréntesis. Los nombres ya se usaban en Perfiles, editor, «Fotos de los mandos», hoja de mandos e IA
+  (otras ventanas abiertas los ven al reabrirse). Nombres de fábrica (`DefaultInputs`) también para el Moza MH16 (28, por posición: el
+  stick vale para jet y helo; sin b3/b4 ni ejes, sin identificar) y el colectivo VPC (43, rótulos del AH-64D + ejes X colectivo, Y
+  fricción, RX/RY cursor); escritos en devices.json el 26/11/2026 con `RigProbe catalog` (copia `devices.json.antes-de-nombres`). App.xaml: claves de foco y selección de los TextBox de Fluent en verde (salían moradas).
 - App WPF, pantalla Ejecución (01/11/2026): automático o perfil fijo, casilla Simulación (= --dry),
   Iniciar/Detener; tarjetas Simulador / Avión / Perfil activo; registro coloreado por nivel.
   Probado con UI Automation (simulación) y ✅ verificada por el usuario con MSFS y el rig
