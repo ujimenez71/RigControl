@@ -54,6 +54,8 @@ internal static class SheetTests
         Check(html.Contains("Foco &lt;ON&gt;") && !html.Contains("Foco <ON>"), "HTML: texto escapado");
         Check(html.Contains("layout single") && html.Contains("Sin foto de este mando"), "HTML: sin foto, la tabla a todo lo ancho");
 
+        Check(html.Contains("width: fit-content") && !html.Contains("object-fit"), "HTML: al imprimir, el marco de los números mide lo mismo que la foto");
+
         Check(DeviceLayout.IdFor("346e:1000:ABC") == "346E_1000", "id de la foto = VID_PID");
         var layout = new DeviceLayout { Markers = new(StringComparer.OrdinalIgnoreCase) { ["hat1"] = new(0.5, 0.5), ["y"] = new(0.1, 0.2), ["b3"] = new(0.3, 0.3) } };
         Check(layout.Find("hat1.left") == new MarkerPosition(0.5, 0.5) && layout.Find("y<10") == new MarkerPosition(0.1, 0.2)

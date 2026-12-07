@@ -272,10 +272,12 @@ pre.icp { background: #000; color: #4cff6a; padding: 10px 14px; border-radius: 6
 @media print {
   body { max-width: none; padding: 0; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .device + .device, .extra { break-before: page; }
+  .device, .extra { break-before: page; }
   h2 { margin-top: 0; }
   tr { break-inside: avoid; }
-  .photo img { max-height: 170mm; object-fit: contain; }
+  /* El marco se ajusta a la foto ya encogida: los números van en % del marco. */
+  .photo { width: fit-content; max-width: 100%; margin: 0 auto 8px; }
+  .photo img { width: auto; max-width: 100%; max-height: 168mm; }
 }
 """;
 

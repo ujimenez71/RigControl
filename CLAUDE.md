@@ -570,7 +570,7 @@ enviaría, sin llamar a la API), `ia <avión|actual> "texto" [--base <perfil>]` 
 generación con Opus 5.5 (sin medir aún).
 
 Hoja de mandos (15/11/2026; escenarios en `SheetTests`, HTML y PDF reales del AH-64D con una foto falsa del Moza vistos con
-captura de Edge, ventana de fotos comprobada fuera de pantalla; SIN fotos reales todavía): `Core/Sheets/`. `DeviceLayout` =
+captura de Edge, ventana de fotos comprobada fuera de pantalla; fotos reales de los 10 mandos puestas por el usuario): `Core/Sheets/`. `DeviceLayout` =
 `%APPDATA%\RigControl\fotos\VVVV_PPPP.json` (una por modelo de mando, vale para todos los perfiles): `image` (archivo al lado)
 + `markers` parte -> {x, y} en fracciones 0..1; "hat1" sirve para todas sus direcciones y "y" para sus zonas. `ProfileSheet`:
 por cada mando del perfil, foto con un número en cada entrada usada (gris en la tabla = sin colocar) + tabla Entrada / Gesto /
@@ -582,6 +582,11 @@ hace. App: Perfiles -> "Fotos de los mandos" (`DeviceLayoutWindow`: mando, "Carg
 reducida a 1600 px en JPG, lista de entradas = con nombre en el catálogo + usadas en perfiles + colocadas, "Pulsar en el
 mando" = `InputCapture`; clic en la foto coloca la elegida y pasa a la siguiente sin colocar, clic derecho quita; se guarda
 solo) y, en el detalle del perfil, "Hoja de mandos" (abre el HTML) y "PDF".
+Marcadores (07/12/2026): completos en Yoke, ICP y colectivo, casi en Bravo; PTO 2 completo (41; b2 «EXTRA BUTTON» = MASTER CAUTION / PUSH TO JETT,
+b31 «HOOK PUSH» = la palanca del gancho), MFD (solo DAY/NGT, SYM, GAIN, CONT, BRT) y Moza (28, según el usuario: hat de arriba = negro de la izquierda, b2 = rojo, hat izquierdo
+= negro central, hat central = negro de la derecha, hat del pulgar = cono del trim, hat bajo el pulgar = plateado de abajo, basculante =
+plateado estriado, b3 = botón de la base; b5 no se ve en la foto). Foto del Moza recortada (`346E_1000.original.jpg` = la de antes). Sin
+marcadores: acelerador y pedales. Corregido: en el PDF los números salían descolocados (el marco no encogía con la foto; `fit-content`).
 
 Optimizador gráfico para VR, fase 1 = perfiles gráficos (15/11/2026; escenarios en `GraphicsTests` y prueba sobre COPIAS de los
 archivos reales: solo cambian las líneas tocadas; pantalla comprobada fuera de pantalla; SIN aplicar aún nada a la configuración real).
@@ -718,7 +723,7 @@ en el hangar «MSFS 2024»; objetivo 45 FPS firmes CON SS y bloqueo a la mitad e
 95-97 %, con Pimax a 1,0 (ahora 0,9). Lo de antes, en «MSFS VR anterior (07-12)». Si no llega: DLSS Balanced.
 Vuelo de MSFS del 07/12 14:40 (36 min, perfil aplicado, pero SIN SS ni bloqueo): 54 FPS de mediana (5 % bajo 48,6), 50,9 reales (p99 29,5 ms),
 GPU 98 %. VectorXR también entra en MSFS: Turbo sí, quad views NO (solo D3D11; MSFS va en D3D12, ojo entero 4672x3752). OJO: VectorXR avisa
-de que Turbo puede impedir la reproyección del runtime (Smart Smoothing): para MSFS a 45 con SS, quitar Turbo. El usuario subió el tráfico.
+de que Turbo puede impedir la reproyección del runtime (Smart Smoothing): para MSFS a 45 con SS, quitar Turbo (sin probar). ✅ El usuario lo vio fluido: MSFS se queda así, con Pimax y VectorXR igual que en DCS (sin SS ni bloqueo).
 Siguiente: probarlo de verdad; luego `graficos optimizar` (varias configuraciones en un solo arranque con los "trials" del script) y
 medir en vuelos reales (y MSFS por SimConnect).
 
