@@ -1,20 +1,28 @@
-// UH-1H (MSFS 2024): interruptores del Yoke (ON = impar) y botón NAV del Bravo.
 {
-  "name": "UH-1H",
-  "sim": "msfs",
-  "notes": "UH-1H de MSFS 2024: interruptores del Yoke (ON = impar) y botón NAV del Bravo.",
-  "aircraft": [ "uh1h" ],
+  "name": "UH-1H (DCS)",
+  "sim": "dcs",
+  "notes": "UH-1H de DCS World (DCS-BIOS), adaptado del perfil UH-1H de MSFS. Acciones conectadas con la lista de controles de DCS-BIOS del UH-1H. Yoke: interruptores (ON = impar) -> 'D:CONTROL posición' en cada botón, sin condiciones de estado. Generador = MAIN_GEN_SW (2 = ON, 1 = OFF); batería = BAT_SW; anticolisión = ANTICOLL_LTS_SW; luz de aterrizaje = LDG_LIGHT_SW; luces de navegación = NAV_LTS_SW (ON = 0 STEADY, OFF = 1). Colectivo: b28 = foco ON al pulsar / OFF al soltar y b29 = STOW / OFF (SEARCH_LIGHT_SW, mismo patrón que el foco del Apache). POR COMPROBAR EN DCS: que en BAT_SW, ANTICOLL_LTS_SW y LDG_LIGHT_SW el valor 1 sea ON (la lista no da nombres de posición); que la tapa MAIN_GEN_COVER no impida mover el generador. SIN ASIGNAR: Aviónica BUS1 (b17/b18) y BUS2 (b19/b20) -el Huey no tiene interruptor de aviónica; candidatos INVERTER_SW o NON_ESS_BUS_SW, sin orden de posiciones conocido-; luz de rodaje (b25/b26) y estroboscópicas (b29/b30) -no existen en el Huey-; botón de arranque (colectivo b19) -no está en DCS-BIOS: asignarlo en los controles de DCS-; dirección de la luz de aterrizaje (LDG_LT_CTRL, posiciones sin nombre). Fuera del perfil: Bravo (no se usa con DCS), trim con eventos K: (el Huey de DCS usa Force Trim, asignado en DCS). Comprobar que DCS no tenga asignados los mismos botones del Yoke o del colectivo. Ejes en DCS.",
+  "timing": {"longMs":500,"doubleMs":300,"sequenceMs":1000},
+  "aircraft": ["dcs:uh-1h"],
+  "axisHysteresis": 2,
   "devices": {
     "yoke": "294B:1900",
-    "bravo": "294B:1901:E0E92F0F191E2B00"
+    "colectivo": "3344:832E:080B2200"
   },
   "bindings": [
-    { "input": "yoke:b15", "gesture": "press", "action": "B:ELECTRICAL_BATTERY_1=1" },
-    { "input": "yoke:b16", "gesture": "press", "action": "B:ELECTRICAL_BATTERY_1=0" },
-    { "input": "yoke:b21", "gesture": "press", "action": "B:LIGHTING_BEACON_1=1" },
-    { "input": "yoke:b22", "gesture": "press", "action": "B:LIGHTING_BEACON_1=0" },
-    { "input": "yoke:b23", "gesture": "press", "action": "B:LIGHTING_LANDING_1=1" },
-    { "input": "yoke:b24", "gesture": "press", "action": "B:LIGHTING_LANDING_1=0" },
-    { "input": "bravo:b2", "gesture": "short", "action": "K:TOGGLE_NAV_LIGHTS" }
+    {"input":"yoke:b13","gesture":"press","action":"D:MAIN_GEN_SW 2","desc":"Generador: ON"},
+    {"input":"yoke:b14","gesture":"press","action":"D:MAIN_GEN_SW 1","desc":"Generador: OFF"},
+    {"input":"yoke:b15","gesture":"press","action":"D:BAT_SW 1","desc":"Batería: ON"},
+    {"input":"yoke:b16","gesture":"press","action":"D:BAT_SW 0","desc":"Batería: OFF"},
+    {"input":"yoke:b21","gesture":"press","action":"D:ANTICOLL_LTS_SW 1","desc":"Anticolisión: ON"},
+    {"input":"yoke:b22","gesture":"press","action":"D:ANTICOLL_LTS_SW 0","desc":"Anticolisión: OFF"},
+    {"input":"yoke:b23","gesture":"press","action":"D:LDG_LIGHT_SW 1","desc":"Luz de aterrizaje: ON"},
+    {"input":"yoke:b24","gesture":"press","action":"D:LDG_LIGHT_SW 0","desc":"Luz de aterrizaje: OFF"},
+    {"input":"yoke:b27","gesture":"press","action":"D:NAV_LTS_SW 0","desc":"Luces de navegación: ON (fijas)"},
+    {"input":"yoke:b28","gesture":"press","action":"D:NAV_LTS_SW 1","desc":"Luces de navegación: OFF"},
+    {"input":"colectivo:b28","gesture":"press","action":"D:SEARCH_LIGHT_SW 2","desc":"Foco: ON"},
+    {"input":"colectivo:b28","gesture":"release","action":"D:SEARCH_LIGHT_SW 1","desc":"Foco: OFF"},
+    {"input":"colectivo:b29","gesture":"press","action":"D:SEARCH_LIGHT_SW 0","desc":"Foco: STOW"},
+    {"input":"colectivo:b29","gesture":"release","action":"D:SEARCH_LIGHT_SW 1","desc":"Foco: OFF"}
   ]
 }

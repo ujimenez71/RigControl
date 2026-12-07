@@ -330,7 +330,7 @@ comprobar un perfil o saber qué control es cada interruptor; con `run` a la vez
     y luces, magnetos `B:ENGINE_MAGNETO_1` OFF=0 R=1 L=2 BOTH=3 START=4, autopiloto del G1000 en el
     Bravo (`B:AS1000_AUTOPILOT_*_PFD`, HDG largo = sync, AP doble = `K:AUTOPILOT_OFF`), trim con la
     rueda del Bravo (b22 → `K:ELEV_TRIM_DN`, b23 → `K:ELEV_TRIM_UP`, un evento por clic).
-    `uh1h.json` (B: de batería/luces). `ah64d.json` (DCS, 03/11/2026): colectivo VPC completo
+    `uh1h-msfs.json` (B: de batería/luces; solo en el repo) y `uh1h.json` (UH-1H de DCS, el activo). `ah64d.json` (DCS, 03/11/2026): colectivo VPC completo
     (réplica del real, puesto del piloto): 61 bindings a `PLT_COLLECTIVE_*`, botones sacados de las
     asignaciones de DCS de abril de 2025 (`Config\Input\AH-64D_BLK_II_PLT\joystick\LEFT VPC Rotor
     TCS PLUS {8D807C20...}.diff.lua`; el archivo activo, `L-VPC ... {8D80CA40...}`, solo tiene ejes,
