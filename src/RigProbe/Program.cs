@@ -346,11 +346,11 @@ internal static class Program
         try
         {
             var catalog = DeviceCatalog.Load();
-            var (_, devices) = ProfileSheet.Collect(ProfileFile.Load(path), path, catalog);
+            var (_, devices) = ProfileSheet.Collect(ProfileFile.Load(path), path, catalog, ProfileSheet.FindDcsInput());
             foreach (var d in devices)
             {
                 var placed = d.Inputs.Count(i => i.Position is not null);
-                Console.WriteLine($"{d.Name}: {d.Inputs.Count} entradas · " +
+                Console.WriteLine($"{d.Name}: {d.Inputs.Count} entradas ({d.Inputs.Count(i => i.Rows.Any(r => r.Dcs is not null))} con asignación en DCS) · " +
                                   (d.ImagePath is null ? $"sin foto ({DeviceLayout.PathFor(d.Key)})" : $"foto, {placed} colocadas"));
             }
             var output = pdf ? ProfileSheet.WritePdf(path, catalog) : ProfileSheet.WriteHtml(path, catalog);

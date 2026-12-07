@@ -11,9 +11,10 @@ public sealed record SheetInput(int Number, string Part, string Label, MarkerPos
 
 /// <summary>Una fila: gesto, condición y qué hace.</summary>
 /// <param name="Release">Si al soltar hace algo (sin condición), va en la misma fila: "al soltar: Off".</param>
-public sealed record SheetRow(string Gesture, string Condition, string Description, string Action, string? Release = null);
+/// <param name="Dcs">No null = asignado en el propio DCS, no en el perfil (el asiento, o vacío).</param>
+public sealed record SheetRow(string Gesture, string Condition, string Description, string Action, string? Release = null, string? Dcs = null);
 
-/// <summary>Un mando del perfil con sus entradas usadas y su foto (si la hay).</summary>
+/// <summary>Un mando con sus entradas usadas y su foto (si la hay). Alias vacío = no está en el perfil, solo se usa en DCS.</summary>
 public sealed record SheetDevice(string Alias, string Key, string Name, string? ImagePath, List<SheetInput> Inputs);
 
 /// <summary>
@@ -27,7 +28,8 @@ public static class ProfileSheet
     public static string Dir { get; } = Path.Combine(Path.GetDirectoryName(DeviceCatalog.DefaultPath)!, "hojas");
 
     /// <summary>Mandos y entradas del perfil, listos para pintar. Lanza InvalidDataException si el perfil tiene errores.</summary>
-    public static (ProfileReport Report, List<SheetDevice> Devices) Collect(ProfileFile file, string path, DeviceCatalog catalog)
+    /// <param name="dcsInput">Config\Input de DCS: añade lo asignado allí para el avión del perfil. Null = no mirarlo.</param>
+    public static (ProfileReport Report, List<SheetDevice> Devices) Collect(ProfileFile file, string path, DeviceCatalog catalog, string? dcsInput = null)
     {
         var report = ProfileInspector.Inspect(file, path, catalog);
         if (report.Errors.Count > 0)
@@ -87,13 +89,24 @@ public static class ProfileSheet
             Add(m, new SheetRow("mantener", "", layers.Count > 0 ? $"Modificador (capa {string.Join(", ", layers)})" : "Modificador", ""));
         }
 
+        var assigned = dcsInput is not null && report.Sim == SimKind.Dcs
+            ? DcsInputFiles.Read(dcsInput, report.Aircraft).ToLookup(a => a.Product, StringComparer.OrdinalIgnoreCase) : null;
+        // Los mandos del perfil y, detrás, los del catálogo que solo tienen asignaciones en DCS.
+        var all = file.Devices.Select(d => (Alias: d.Key, Key: d.Value.Trim(), Entry: catalog.Devices.FirstOrDefault(c =>
+            c.Key.Equals(d.Value.Trim(), StringComparison.OrdinalIgnoreCase) || c.Key.StartsWith(d.Value.Trim() + ":", StringComparison.OrdinalIgnoreCase)))).ToList();
+        if (assigned is not null)
+            all.AddRange(catalog.Devices.Where(c => all.All(d => d.Entry != c)).Select(c => ("", c.Key, (CatalogEntry?)c)).ToList());
+
         var devices = new List<SheetDevice>();
-        foreach (var (alias, key) in file.Devices)
+        foreach (var (alias, key, entry) in all)
         {
-            if (!byAlias.TryGetValue(alias, out var parts)) continue;
-            var k0 = key.Trim();
-            var entry = catalog.Devices.FirstOrDefault(d => d.Key.Equals(k0, StringComparison.OrdinalIgnoreCase)
-                                                            || d.Key.StartsWith(k0 + ":", StringComparison.OrdinalIgnoreCase));
+            if (alias.Length == 0 || !byAlias.TryGetValue(alias, out var parts)) parts = new(StringComparer.OrdinalIgnoreCase);
+            foreach (var a in entry is null || assigned is null ? [] : assigned[entry.ProductName])
+            {
+                if (!parts.TryGetValue(a.Part, out var rows)) parts[a.Part] = rows = [];
+                rows.Add(new SheetRow("", a.Modifiers.Length > 0 ? $"se mantiene {a.Modifiers}" : "", a.Name, "", Dcs: a.Seat));
+            }
+            if (parts.Count == 0) continue;
             var layout = DeviceLayout.Load(key);
             var number = 0;
             var inputs = parts.OrderBy(p => SortKey(p.Key), StringComparer.Ordinal)
@@ -141,9 +154,12 @@ public static class ProfileSheet
 
     // ------------------------------------------------------------------ HTML
 
-    public static string BuildHtml(ProfileFile file, string path, DeviceCatalog catalog)
+    /// <summary>Config\Input de la carpeta de DCS en uso; null si no hay DCS.</summary>
+    public static string? FindDcsInput() => Graphics.GraphicsManager.FindDcsConfig() is { } c ? Path.Combine(c, "Input") : null;
+
+    public static string BuildHtml(ProfileFile file, string path, DeviceCatalog catalog, string? dcsInput = null)
     {
-        var (report, devices) = Collect(file, path, catalog);
+        var (report, devices) = Collect(file, path, catalog, dcsInput);
         static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
         static string Pct(double v) => (Math.Clamp(v, 0, 1) * 100).ToString("0.###", CultureInfo.InvariantCulture);
 
@@ -160,6 +176,9 @@ public static class ProfileSheet
         sb.Append(" · ").Append(E(Path.GetFileName(path)));
         sb.Append(" · ").Append(DateTime.Now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)).AppendLine("</p>");
         if (report.Notes.Length > 0) sb.AppendLine($"<p class=\"notes\">{E(report.Notes)}</p>");
+        if (devices.Any(d => d.Inputs.Any(i => i.Rows.Any(r => r.Dcs is not null))))
+            sb.AppendLine("<p class=\"legend\"><span class=\"dot\"></span> lo hace RigControl &nbsp; <span class=\"dot dcs\"></span> asignado en los controles de DCS " +
+                          "(solo lo que has puesto tú, no lo que DCS trae de serie)</p>");
         sb.AppendLine("</header>");
 
         if (devices.Count == 0) sb.AppendLine("<p>El perfil no tiene bindings.</p>");
@@ -167,7 +186,7 @@ public static class ProfileSheet
         foreach (var d in devices)
         {
             sb.AppendLine("<section class=\"device\">");
-            sb.AppendLine($"<h2>{E(d.Name)} <span class=\"alias\">{E(d.Alias)}</span></h2>");
+            sb.AppendLine($"<h2>{E(d.Name)} <span class=\"alias\">{E(d.Alias.Length > 0 ? d.Alias : "solo en DCS")}</span></h2>");
             sb.AppendLine(d.ImagePath is null ? "<div class=\"layout single\">" : "<div class=\"layout\">");
             if (d.ImagePath is not null)
             {
@@ -176,7 +195,7 @@ public static class ProfileSheet
                 foreach (var i in d.Inputs.Where(i => i.Position is not null))
                 {
                     var tip = string.Join(" · ", i.Rows.Select(r => r.Description));
-                    sb.AppendLine($"<span class=\"marker\" style=\"left:{Pct(i.Position!.X)}%;top:{Pct(i.Position.Y)}%\" title=\"{E(i.Label)}: {E(tip)}\">{i.Number}</span>");
+                    sb.AppendLine($"<span class=\"{(OnlyDcs(i) ? "marker dcs" : "marker")}\" style=\"left:{Pct(i.Position!.X)}%;top:{Pct(i.Position.Y)}%\" title=\"{E(i.Label)}: {E(tip)}\">{i.Number}</span>");
                 }
                 sb.AppendLine("</div>");
             }
@@ -192,13 +211,16 @@ public static class ProfileSheet
                     sb.Append("<tr").Append(r == 0 ? " class=\"first\"" : "").Append('>');
                     if (r == 0)
                     {
-                        var cls = d.ImagePath is not null && i.Position is null ? "num unplaced" : "num";
+                        var cls = d.ImagePath is not null && i.Position is null ? "num unplaced" : OnlyDcs(i) ? "num dcs" : "num";
                         sb.Append($"<td rowspan=\"{i.Rows.Count}\" class=\"{cls}\"><span>{i.Number}</span></td>");
                         sb.Append($"<td rowspan=\"{i.Rows.Count}\" class=\"input\">{E(i.Label)}</td>");
                     }
-                    sb.Append($"<td class=\"gesture\">{E(row.Gesture)}</td><td>{E(row.Description)}");
+                    sb.Append(row.Dcs is null ? $"<td class=\"gesture\">{E(row.Gesture)}</td>"
+                                              : $"<td class=\"gesture\"><span class=\"tag\">DCS</span> {E(row.Dcs)}</td>");
+                    sb.Append($"<td>{E(row.Description)}");
                     if (row.Release is not null) sb.Append($"<div class=\"release\">al soltar: {E(row.Release)}</div>");
                     if (row.Condition.Length > 0) sb.Append($"<div class=\"cond\">si {E(row.Condition)}</div>");
+                    if (row.Dcs is not null && !OnlyDcs(i)) sb.Append("<div class=\"both\">⚠ RigControl también usa esta entrada</div>");
                     if (row.Action.Length > 0) sb.Append($"<div class=\"action\">{E(row.Action)}</div>");
                     sb.AppendLine("</td></tr>");
                 }
@@ -228,6 +250,8 @@ public static class ProfileSheet
         return sb.ToString();
     }
 
+    private static bool OnlyDcs(SheetInput i) => i.Rows.All(r => r.Dcs is not null);
+
     private static string Mime(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".png" => "image/png",
@@ -237,7 +261,7 @@ public static class ProfileSheet
     };
 
     private const string Css = """
-:root { color-scheme: light; --accent: #d9480f; --line: #d0d4da; --muted: #5b6270; }
+:root { color-scheme: light; --accent: #d9480f; --line: #d0d4da; --muted: #5b6270; --dcs: #1864ab; }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1200px; padding: 16px; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #1b1f24; background: #fff; }
 h1 { margin: 0 0 4px; font-size: 26px; }
@@ -253,6 +277,12 @@ h2 { margin: 24px 0 8px; font-size: 19px; border-bottom: 2px solid var(--accent)
 .marker { position: absolute; transform: translate(-50%, -50%); min-width: 20px; height: 20px; padding: 0 4px;
   border-radius: 10px; background: var(--accent); color: #fff; font: bold 11px/20px "Segoe UI", sans-serif;
   text-align: center; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); cursor: default; }
+.marker.dcs { background: var(--dcs); }
+.legend { color: var(--muted); margin: 8px 0 0; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 6px; background: var(--accent); vertical-align: -1px; }
+.dot.dcs { background: var(--dcs); }
+.tag { background: var(--dcs); color: #fff; border-radius: 4px; padding: 0 5px; font: bold 11px/16px "Segoe UI", sans-serif; }
+.both { color: #b35c00; font-size: 12px; }
 .nophoto { color: var(--muted); font-style: italic; margin: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); padding: 4px 6px; }
@@ -260,6 +290,7 @@ td { padding: 4px 6px; vertical-align: top; }
 tr.first td { border-top: 1px solid var(--line); }
 td.num span { display: inline-block; min-width: 22px; height: 22px; border-radius: 11px; background: var(--accent);
   color: #fff; text-align: center; font-weight: bold; font-size: 12px; line-height: 22px; padding: 0 4px; }
+td.num.dcs span { background: var(--dcs); }
 td.num.unplaced span { background: #8a919c; }
 td.input { font-weight: 600; }
 td.gesture { color: var(--muted); white-space: nowrap; }
@@ -287,7 +318,7 @@ pre.icp { background: #000; color: #4cff6a; padding: 10px 14px; border-radius: 6
     public static string WriteHtml(string profilePath, DeviceCatalog? catalog = null)
     {
         var file = ProfileFile.Load(profilePath);
-        var html = BuildHtml(file, profilePath, catalog ?? DeviceCatalog.Load());
+        var html = BuildHtml(file, profilePath, catalog ?? DeviceCatalog.Load(), FindDcsInput());
         Directory.CreateDirectory(Dir);
         var output = Path.Combine(Dir, Path.GetFileNameWithoutExtension(profilePath) + ".html");
         File.WriteAllText(output, html, new UTF8Encoding(false));

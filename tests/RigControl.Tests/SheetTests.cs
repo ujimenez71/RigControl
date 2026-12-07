@@ -62,6 +62,8 @@ internal static class SheetTests
               && layout.Find("B3") == new MarkerPosition(0.3, 0.3) && layout.Find("b4") is null,
               "posición: exacta o la del hat/eje entero");
 
+        DcsAssignments(Check);
+
         try
         {
             ProfileSheet.Collect(ProfileFile.Parse("""{"devices":{"p":"FFF1:0001"},"bindings":[{"input":"p:b1","gesture":"rara","action":"K:X"}]}"""), "mal.json", catalog);
@@ -72,5 +74,64 @@ internal static class SheetTests
             Check(true, "perfil con errores: no hace la hoja");
         }
         return fails;
+    }
+
+    /// <summary>Lo asignado en los controles del propio DCS (Config\Input) también sale en la hoja, con su asiento.</summary>
+    private static void DcsAssignments(Action<bool, string> check)
+    {
+        static string Diff(string section, string kind, string key, string name, string extra = "") =>
+            $"local diff = {{\n\t[\"{section}\"] = {{\n\t\t[\"d3079pnil\"] = {{\n\t\t\t[\"{kind}\"] = {{\n\t\t\t\t[1] = {{\n{extra}\t\t\t\t\t[\"key\"] = \"{key}\",\n" +
+            $"\t\t\t\t}},\n\t\t\t}},\n\t\t\t[\"name\"] = \"{name}\",\n\t\t}},\n\t}},\n}}\nreturn diff";
+
+        var axis = DcsInputFiles.Parse(Diff("axisDiffs", "changed", "JOY_RZ", "Rudder", "[\"filter\"] = { [\"curvature\"] = { [1] = 0.25, }, [\"invert\"] = false, },\n"));
+        var mod = DcsInputFiles.Parse(Diff("keyDiffs", "added", "JOY_BTN_POV1_U", "Say \\\"hi\\\"", "[\"reformers\"] = { [1] = \"JOY_BTN5\", [2] = \"LShift\", },\n"));
+        check(axis is [{ Part: "rz", Name: "Rudder" }] && mod is [{ Part: "hat1.up", Name: "Say \"hi\"", Modifiers: "b5 + LShift" }]
+              && DcsInputFiles.Parse(Diff("keyDiffs", "removed", "JOY_BTN1", "Quitado")).Count == 0,
+              "controles de DCS: ejes con curva, hats y modificadores; lo quitado no sale");
+
+        var root = Path.Combine(Path.GetTempPath(), $"rigcontrol-input-{Guid.NewGuid():N}");
+        try
+        {
+            void Write(string folder, string device, string lua, int daysOld = 0)
+            {
+                var dir = Directory.CreateDirectory(Path.Combine(root, folder, "joystick")).FullName;
+                var f = Path.Combine(dir, device + ".diff.lua");
+                File.WriteAllText(f, lua);
+                File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-daysOld));
+            }
+            Write("AH-64D_BLK_II_CPG", "Palanca {8D80CA40-1FA8-11f0-8009-444553540000}", Diff("keyDiffs", "added", "JOY_BTN3", "LHG TADS FOV Switch - Z (Zoom)"));
+            Write("AH-64D_BLK_II_PLT", "Palanca {8D80CA40-1FA8-11f0-8009-444553540000}", Diff("keyDiffs", "added", "JOY_BTN7", "Nuevo"));
+            Write("AH-64D_BLK_II_PLT", "Palanca {8D807C20-1FA8-11f0-8008-444553540000}", Diff("keyDiffs", "added", "JOY_BTN8", "Viejo"), daysOld: 300);
+            Write("AH-64D_BLK_II_CPG", "Panel + ICP {E1435A60-329C-11f0-8004-444553540000}", Diff("keyDiffs", "added", "JOY_BTN19", "RHG MTT <Promote>"));
+            Write("AH-64D_BLK_II_CPG", "Roto {E1435A60-329C-11f0-8004-444553540001}", "local diff = { [\"keyDiffs\"] = {");
+            Write("UH-1H", "Palanca {8D80CA40-1FA8-11f0-8009-444553540000}", Diff("keyDiffs", "added", "JOY_BTN9", "Otro avión"));
+            var catalog = new DeviceCatalog
+            {
+                Devices =
+                [
+                    new CatalogEntry { Key = "FFF1:0001:XYZ", Alias = "Palanca", ProductName = "Palanca", Vid = "FFF1", Pid = "0001" },
+                    new CatalogEntry { Key = "FFF1:0002", Alias = "ICP", ProductName = "Panel + ICP", Vid = "FFF1", Pid = "0002" },
+                    new CatalogEntry { Key = "FFF1:0003", Alias = "Sin uso", ProductName = "Sin uso", Vid = "FFF1", Pid = "0003" },
+                ],
+            };
+            var file = ProfileFile.Parse("""
+                {"name":"Apache","sim":"dcs","aircraft":["dcs:ah-64d_blk_ii"],"devices":{"p":"FFF1:0001"},
+                 "bindings":[{"input":"p:b3","gesture":"press","action":"D:PLT_X 2"}]}
+                """);
+            var (_, devices) = ProfileSheet.Collect(file, "a.json", catalog, root);
+            check(devices is [{ Alias: "p" } p, { Alias: "", Name: "ICP (Panel + ICP)" } icp]
+                  && p.Inputs.Select(i => i.Part).SequenceEqual(["b3", "b7"])
+                  && p.Inputs[0].Rows is [{ Dcs: null }, { Dcs: "Artillero (CPG)", Description: "LHG TADS FOV Switch - Z (Zoom)" }]
+                  && p.Inputs[1].Rows is [{ Dcs: "Piloto", Description: "Nuevo" }] && icp.Inputs is [{ Part: "b19" }],
+                  "controles de DCS: por asiento, junto a los del perfil; el archivo más nuevo de cada mando; mandos que solo se usan en DCS");
+            var html = ProfileSheet.BuildHtml(file, "a.json", catalog, root);
+            check(html.Contains("RHG MTT &lt;Promote&gt;") && html.Contains("solo en DCS") && html.Split("RigControl también usa esta entrada").Length == 2,
+                  "HTML: asignaciones de DCS escapadas y aviso en la entrada que usan los dos");
+            check(ProfileSheet.Collect(file, "a.json", catalog).Devices is [{ Inputs.Count: 1 }], "sin carpeta de DCS: solo lo del perfil");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }
