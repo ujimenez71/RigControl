@@ -711,8 +711,14 @@ OJO: los 45 FPS del 06/12 y 07/12 (11:47) los fijaba el bloqueo a la mitad de Pi
 resumen de PiService; `VrSession.HalfLock`, «½» en la columna Visor), no falta de potencia.
 Vuelo del 07/12 13:30 (58 min, 90 Hz, SIN SS ni bloqueo, lo demás igual): Pimax 89,8 de mediana, pero con Turbo de VectorXR esa cifra es
 optimista: fotogramas reales de DCS (turbo-metrics) 85,9 de media, p99 17 ms; primeros 8 min a 68-88, desde 13:47 casi siempre 88-90
-con bajadas a 75-82; GPU 86 % (> 80 % el 91 % del tiempo) = sin margen para subir resolución a 90 Hz. Recomendado: 90 Hz sin SS ni bloqueo.
+con bajadas a 75-82; GPU 86 % (> 80 % el 91 % del tiempo) = sin margen para subir resolución a 90 Hz. ✅ El usuario lo notó fluido: DCS se queda así (90 Hz sin SS ni bloqueo).
 Columna «Reales» (`RealFps`/`RealP99Ms`, `WithVectorXr`): sale de turbo-metrics.json, se guarda en el historial y cuenta en el veredicto.
+MSFS en VR (07/12/2026): perfil «MSFS VR 45 FPS» (nubes 3→2, LoD del terreno 3→2, sombras de contacto 2→1; DLSS Quality)
+en el hangar «MSFS 2024»; objetivo 45 FPS firmes CON SS y bloqueo a la mitad en Pimax Play (al revés que DCS). Antes: 38-45 FPS, GPU
+95-97 %, con Pimax a 1,0 (ahora 0,9). Lo de antes, en «MSFS VR anterior (07-12)». Si no llega: DLSS Balanced.
+Vuelo de MSFS del 07/12 14:40 (36 min, perfil aplicado, pero SIN SS ni bloqueo): 54 FPS de mediana (5 % bajo 48,6), 50,9 reales (p99 29,5 ms),
+GPU 98 %. VectorXR también entra en MSFS: Turbo sí, quad views NO (solo D3D11; MSFS va en D3D12, ojo entero 4672x3752). OJO: VectorXR avisa
+de que Turbo puede impedir la reproyección del runtime (Smart Smoothing): para MSFS a 45 con SS, quitar Turbo. El usuario subió el tráfico.
 Siguiente: probarlo de verdad; luego `graficos optimizar` (varias configuraciones en un solo arranque con los "trials" del script) y
 medir en vuelos reales (y MSFS por SimConnect).
 

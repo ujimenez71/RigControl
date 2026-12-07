@@ -126,11 +126,11 @@ internal static class VrSessionTests
             string Metric(long start, string live, int frames) =>
                 $"{{\"appName\":\"DCS.exe\",\"live\":{live},\"startedUnixSeconds\":{start},\"buckets\":[{{\"state\":\"off\",\"frames\":264,\"seconds\":5.72,\"p99FrameMs\":256.00}}," +
                 $"{{\"state\":\"async\",\"frames\":{frames},\"seconds\":1000.00,\"p99FrameMs\":17.00}}]}}";
-            File.WriteAllText(metrics, $"{{\"version\":1,\"sessions\":[{Metric(unix, "true", 10000)},{Metric(unix + 2, "false", 85900)},{Metric(unix - 400, "false", 44000)}]}}");
+            File.WriteAllText(metrics, $"{{\"version\":1,\"sessions\":[{Metric(unix + 30, "false", 10000)},{Metric(unix + 2, "true", 85900)},{Metric(unix - 400, "false", 44000)}]}}");
             var real = VrSessions.WithVectorXr([full, full with { Process = "FlightSimulator2024" }], metrics);
             Check(real[0] is { RealFps: 85.9, RealP99Ms: 17, Verdict: "Casi llega a 90 Hz: 86 FPS reales de media" } && real[1].RealFps is null
                   && full.Verdict == "Llega a 90 Hz" && (full with { RealFps = 89.5 }).Verdict == "Llega a 90 Hz",
-                  $"FPS reales de VectorXR en su sesión (tramo largo, no las abiertas ni otras) y en el veredicto ({real[0].Verdict})");
+                  $"FPS reales de VectorXR en su sesión (tramo largo, la de inicio más cercano, aunque MSFS la deje como abierta) y en el veredicto ({real[0].Verdict})");
             File.WriteAllText(metrics, "{roto");
             Check(VrSessions.WithVectorXr([full], metrics)[0].RealFps is null && VrSessions.Merge([full with { HalfLock = null }], [real[0]])[0] is { RealFps: 85.9, HalfLock: false },
                   "VectorXR ilegible = sin dato; el historial se completa con el bloqueo y los FPS reales");

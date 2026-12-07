@@ -292,6 +292,7 @@ public static class VrSessions
     /// <summary>
     /// Pone a cada sesión los FPS reales de VectorXR: mismo programa e inicio a menos de un minuto (el más cercano). De cada
     /// sesión de VectorXR vale el tramo más largo (con Turbo o sin él): el otro son los segundos del arranque.
+    /// "live" no se mira: MSFS lo deja en true al cerrarse, y aquí solo llegan sesiones que Pimax ya dio por cerradas.
     /// </summary>
     public static List<VrSession> WithVectorXr(IEnumerable<VrSession> sessions, string? metricsPath = null)
     {
@@ -304,7 +305,6 @@ public static class VrSessions
                 using var fs = new FileStream(metricsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 foreach (var x in JsonNode.Parse(fs)?["sessions"] as JsonArray ?? [])
                 {
-                    if (x?["live"] is JsonValue live && live.TryGetValue<bool>(out var isLive) && isLive) continue;
                     if ((x?["buckets"] as JsonArray)?.MaxBy(b => Num(b?["seconds"])) is not { } main || Num(main["seconds"]) <= 0) continue;
                     found.Add((Path.GetFileNameWithoutExtension(Str(x["appName"]) ?? ""),
                                DateTimeOffset.FromUnixTimeSeconds((long)Num(x["startedUnixSeconds"])).LocalDateTime,
