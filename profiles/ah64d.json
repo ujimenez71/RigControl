@@ -7,22 +7,9 @@
   "axisHysteresis": 2,
   "devices": {
     "colectivo": "3344:832E:080B2200",
-    "moza": "346E:1000:470048001251353133383438"
+    "moza": "346E:1000:470048001251353133383438",
+    "pto": "4098:BF05:14CAF08546704071A2361072"
   },
-  "lights": {
-    "pto2:MASTER_CAUTION": "D:PLT_MASTER_CAUTION_L",
-    "pto2:STA_LO": "D:PLT_JETT_L_OUTBOARD_L",
-    "pto2:STA_LI": "D:PLT_JETT_L_INBOARD_L",
-    "pto2:STA_RI": "D:PLT_JETT_R_INBOARD_L",
-    "pto2:STA_RO": "D:PLT_JETT_R_OUTBOARD_L"
-  },
-  "icp": [
-    "UHF {D:UHF_RADIO} VHF {D:VHF_AM_RADIO}",
-    "FM1 {D:FM1_RADIO} FM2 {D:FM2_RADIO}",
-    "HF {D:HF_RADIO} F{D:PLT_CMWS_FLARE_COUNT} C{D:PLT_CMWS_CHAFF_COUNT}",
-    "KU {D:PLT_KU_DISPLAY}",
-    "{hora|HH:mm:ss}"
-  ],
   "bindings": [
     {"input":"colectivo:b28","gesture":"press","action":"D:PLT_COLLECTIVE_SEARCHLIGHT 2","desc":"Foco: ON"},
     {"input":"colectivo:b28","gesture":"release","action":"D:PLT_COLLECTIVE_SEARCHLIGHT 1","desc":"Foco: Off"},
@@ -117,6 +104,27 @@
     {"input":"moza:b5","gesture":"press","action":"D:PLT_CYCLIC_RTS_PRESS TOGGLE","desc":"PTT/RTS: pulsar (RTS)"},
     {"input":"moza:b2","gesture":"hold","action":"D:PLT_CYCLIC_FLARE","desc":"Flare"},
     {"input":"moza:b26","gesture":"hold","action":"D:PLT_CYCLIC_CHAFF","desc":"Chaff"},
-    {"input":"moza:b25","gesture":"hold","action":"D:PLT_CYCLIC_FMC_RELEASE","desc":"FMC Release"}
+    {"input":"moza:b25","gesture":"hold","action":"D:PLT_CYCLIC_FMC_RELEASE","desc":"FMC Release"},
+    {"input":"pto:b2","gesture":"press","action":"D:PLT_INTL_MCAUTION_BTN"},
+    {"input":"pto:b24","gesture":"press","action":"D:PLT_JETT_STORE_LI TOGGLE"},
+    {"input":"pto:b26","gesture":"press","action":"D:PLT_JETT_STORE_LO TOGGLE"},
+    {"input":"pto:b25","gesture":"press","action":"D:PLT_JETT_STORE_RI TOGGLE"},
+    {"input":"pto:b27","gesture":"press","action":"D:PLT_JETT_STORE_RO TOGGLE"},
+    {"input":"pto:b23","gesture":"press","action":"D:PLT_MASTER_ARM_BTN TOGGLE"},
+    {"input":"moza:b3","gesture":"press","action":"D:PLT_GROUND_OVERRIDE_BTN TOGGLE"}
+  ],
+  "lights": {
+    "pto2:MASTER_CAUTION": "D:PLT_MASTER_CAUTION_L",
+    "pto2:STA_LO": "D:PLT_JETT_L_OUTBOARD_L",
+    "pto2:STA_LI": "D:PLT_JETT_L_INBOARD_L",
+    "pto2:STA_RI": "D:PLT_JETT_R_INBOARD_L",
+    "pto2:STA_RO": "D:PLT_JETT_R_OUTBOARD_L"
+  },
+  "icp": [
+    "UHF {D:UHF_RADIO} VHF {D:VHF_AM_RADIO}",
+    "FM1 {D:FM1_RADIO} FM2 {D:FM2_RADIO}",
+    "HF {D:HF_RADIO} F{D:PLT_CMWS_FLARE_COUNT} C{D:PLT_CMWS_CHAFF_COUNT}",
+    "KU {D:PLT_KU_DISPLAY}",
+    "{hora|HH:mm:ss}"
   ]
 }
