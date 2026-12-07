@@ -157,7 +157,8 @@ public static class ProfileSheet
     /// <summary>Config\Input de la carpeta de DCS en uso; null si no hay DCS.</summary>
     public static string? FindDcsInput() => Graphics.GraphicsManager.FindDcsConfig() is { } c ? Path.Combine(c, "Input") : null;
 
-    public static string BuildHtml(ProfileFile file, string path, DeviceCatalog catalog, string? dcsInput = null)
+    /// <param name="date">Texto de la fecha de la cabecera; null = ahora.</param>
+    public static string BuildHtml(ProfileFile file, string path, DeviceCatalog catalog, string? dcsInput = null, string? date = null)
     {
         var (report, devices) = Collect(file, path, catalog, dcsInput);
         static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
@@ -174,7 +175,7 @@ public static class ProfileSheet
         sb.Append("<p class=\"meta\">").Append(E(report.SimName));
         if (report.Aircraft.Length > 0) sb.Append(" · ").Append(E(string.Join(", ", report.Aircraft)));
         sb.Append(" · ").Append(E(Path.GetFileName(path)));
-        sb.Append(" · ").Append(DateTime.Now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)).AppendLine("</p>");
+        sb.Append(" · ").Append(date ?? DateTime.Now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)).AppendLine("</p>");
         if (report.Notes.Length > 0) sb.AppendLine($"<p class=\"notes\">{E(report.Notes)}</p>");
         if (devices.Any(d => d.Inputs.Any(i => i.Rows.Any(r => r.Dcs is not null))))
             sb.AppendLine("<p class=\"legend\"><span class=\"dot\"></span> lo hace RigControl &nbsp; <span class=\"dot dcs\"></span> asignado en los controles de DCS " +
@@ -314,14 +315,57 @@ pre.icp { background: #000; color: #4cff6a; padding: 10px 14px; border-radius: 6
 
     // ------------------------------------------------------------------ archivos
 
-    /// <summary>Escribe la hoja en hojas\&lt;perfil&gt;.html y devuelve la ruta.</summary>
-    public static string WriteHtml(string profilePath, DeviceCatalog? catalog = null)
+    private const string DateToken = "@@rigcontrol-fecha@@";
+    private static readonly Lock WriteLock = new();
+
+    /// <summary>
+    /// La página abierta mira cada 2 s la versión en &lt;perfil&gt;.version.js y se recarga si ha cambiado. Va por &lt;script&gt; porque en
+    /// file:// el navegador no deja leer archivos con fetch. Con sessionStorage, una recarga como mucho por versión: si el
+    /// HTML y su versión no coincidieran, no se quedaría recargando sin parar.
+    /// </summary>
+    private static string LiveScript(string version, string versionFile) => $$"""
+        <script>
+        (() => {
+          const current = "{{version}}", key = "rigcontrol-hoja";
+          window.rigcontrolSheet = v => {
+            if (v === current || sessionStorage.getItem(key) === v) return;
+            sessionStorage.setItem(key, v);
+            location.reload();
+          };
+          setInterval(() => {
+            if (document.hidden) return;
+            const s = document.createElement("script");
+            s.src = "{{Uri.EscapeDataString(versionFile)}}?" + Date.now();
+            s.onload = s.onerror = () => s.remove();
+            document.head.append(s);
+          }, 2000);
+        })();
+        </script>
+        """;
+
+    /// <summary>
+    /// Escribe la hoja en hojas\&lt;perfil&gt;.html (y su versión al lado, para que la página abierta se recargue) y devuelve la ruta.
+    /// </summary>
+    public static string WriteHtml(string profilePath, DeviceCatalog? catalog = null) =>
+        WriteHtml(profilePath, catalog ?? DeviceCatalog.Load(), FindDcsInput(), Dir);
+
+    public static string WriteHtml(string profilePath, DeviceCatalog catalog, string? dcsInput, string outputDir)
     {
-        var file = ProfileFile.Load(profilePath);
-        var html = BuildHtml(file, profilePath, catalog ?? DeviceCatalog.Load(), FindDcsInput());
-        Directory.CreateDirectory(Dir);
-        var output = Path.Combine(Dir, Path.GetFileNameWithoutExtension(profilePath) + ".html");
-        File.WriteAllText(output, html, new UTF8Encoding(false));
+        var html = BuildHtml(ProfileFile.Load(profilePath), profilePath, catalog, dcsInput, DateToken);
+        // Versión = contenido sin la fecha: lo que no cambia la hoja no recarga la página.
+        var version = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(html)))[..16];
+        var name = Path.GetFileNameWithoutExtension(profilePath);
+        html = html.Replace(DateToken, DateTime.Now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture))
+                   .Replace("</body></html>", LiveScript(version, name + ".version.js") + "</body></html>");
+        Directory.CreateDirectory(outputDir);
+        var output = Path.Combine(outputDir, name + ".html");
+        lock (WriteLock)
+        {
+            // Primero la página entera y después su versión, que es lo que la hace recargar.
+            File.WriteAllText(output + ".tmp", html, new UTF8Encoding(false));
+            File.Move(output + ".tmp", output, overwrite: true);
+            File.WriteAllText(Path.Combine(outputDir, name + ".version.js"), $"rigcontrolSheet(\"{version}\");\n");
+        }
         return output;
     }
 

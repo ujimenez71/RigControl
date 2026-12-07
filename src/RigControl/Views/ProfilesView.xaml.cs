@@ -39,6 +39,7 @@ public partial class ProfilesView : UserControl
         try
         {
             var html = ProfileSheet.WriteHtml(p.Path);
+            SheetWatcher.Watch(p.Path); // la página abierta se pone al día sola
             Process.Start(new ProcessStartInfo(html) { UseShellExecute = true });
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or System.Text.Json.JsonException or InvalidOperationException)

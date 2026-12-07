@@ -144,9 +144,9 @@
                                 Background="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" Foreground="White"
                                 ToolTip="Editor gráfico: capturar entradas, elegir acciones, validar y guardar" />
                         <Button Content="🖨  Hoja de mandos" Click="Sheet_Click" Margin="0,0,8,0"
-                                ToolTip="Fotos de los mandos con un número en cada entrada usada y la tabla de lo que hace (HTML, se abre en el navegador; se puede imprimir)" />
+                                ToolTip="Fotos de los mandos con un número en cada entrada usada y la tabla de lo que hace (HTML, se abre en el navegador; se puede imprimir). Con RigControl abierto, la página se actualiza sola al cambiar el perfil, los controles de DCS o las fotos" />
                         <Button x:Name="PdfButton" Content="PDF" Click="Pdf_Click" Margin="0,0,8,0"
-                                ToolTip="La hoja de mandos en PDF (la hace Edge sin abrir ventana)" />
+                                ToolTip="La hoja de mandos en PDF, hecha en el momento (un PDF ya abierto no se actualiza solo)" />
                         <Button Content="Abrir el JSON" Click="OpenSelected_Click" Margin="0,0,8,0"
                                 ToolTip="Abre el archivo con el programa asociado; al guardar, esta pantalla y la ejecución se actualizan" />
                         <Button Content="Borrar" Click="Delete_Click" ToolTip="Borra el perfil (queda una copia .json.bak en la carpeta)" />

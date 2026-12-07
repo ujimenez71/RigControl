@@ -591,7 +591,10 @@ Controles asignados en el propio DCS en la hoja (07/12/2026, escenarios en `Shee
 `Config\Input\<avión>[_PLT|_CPG|_AI_Menu]\joystick\<mando> {guid}.diff.lua` (solo lectura; mando = ProductName del catálogo, el archivo más
 nuevo). Salen en azul con «DCS» + asiento (Piloto / Artillero (CPG) / Menú de George) y el nombre inglés de DCS; los mandos que solo se usan
 en DCS van detrás («solo en DCS»); ⚠ si RigControl usa la misma entrada. Los .diff.lua solo guardan CAMBIOS sobre lo de serie: lo que
-DCS trae asignado no sale (p. ej. los ejes del cíclico del Moza). Solo en la hoja, no en la pantalla Perfiles. Botones de los MFD WinWing en
+DCS trae asignado no sale (p. ej. los ejes del cíclico del Moza). Solo en la hoja, no en la pantalla Perfiles. Hoja abierta que se actualiza sola (07/12, escenarios + recarga vista en Edge sin ventana):
+`SheetWatcher` (desde el botón «Hoja de mandos», mientras la app siga abierta) la rehace al cambiar el perfil, Config\Input, fotos o devices.json; la
+página mira cada 2 s `<perfil>.version.js` (por <script>: en file:// no vale fetch) y se recarga si cambia. El PDF se hace en cada clic.
+ Botones de los MFD WinWing en
 anillo: b1-b9 izquierda (arriba a abajo), b10/11 GAIN, b12-b20 abajo (izq. a dcha.), b21/22 CONT, b23-b31 derecha (abajo a arriba), b32/33
 SYM, b34-b42 arriba (dcha. a izq.); entre dos teclas hay un botón virtual. PTO 2 b22 (JETT) y b39 (freno) estaban
 en DCS y en el perfil: quitados del perfil (07/12). Siguen dobles: colectivo b3-b6 (zoom del TADS en el CPG) y Moza b5 = George Show/Hide en DCS y RTS en el perfil (el menú de George va ahora en b11-b14, no en b7-b10).

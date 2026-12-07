@@ -128,6 +128,36 @@ internal static class SheetTests
             check(html.Contains("RHG MTT &lt;Promote&gt;") && html.Contains("solo en DCS") && html.Split("RigControl también usa esta entrada").Length == 2,
                   "HTML: asignaciones de DCS escapadas y aviso en la entrada que usan los dos");
             check(ProfileSheet.Collect(file, "a.json", catalog).Devices is [{ Inputs.Count: 1 }], "sin carpeta de DCS: solo lo del perfil");
+
+            // Hoja abierta que se pone al día sola.
+            var profile = Path.Combine(root, "apache.json");
+            var output = Path.Combine(root, "hojas");
+            File.WriteAllText(profile, """
+                {"name":"Apache","sim":"dcs","aircraft":["dcs:ah-64d_blk_ii"],"devices":{"p":"FFF1:0001"},
+                 "bindings":[{"input":"p:b3","gesture":"press","action":"D:PLT_X 2"}]}
+                """);
+            string Version() => File.ReadAllText(Path.Combine(output, "apache.version.js"));
+            var page = ProfileSheet.WriteHtml(profile, catalog, root, output);
+            var first = Version();
+            ProfileSheet.WriteHtml(profile, catalog, root, output);
+            check(first.Contains("rigcontrolSheet(") && Version() == first && File.ReadAllText(page).Contains("apache.version.js")
+                  && !File.ReadAllText(page).Contains("@@"), "hoja sin cambios: misma versión (la página no se recarga)");
+            var updates = 0;
+            using (new SheetWatcher(profile, () => { ProfileSheet.WriteHtml(profile, catalog, root, output); Interlocked.Increment(ref updates); }, root, delayMs: 100))
+            {
+                bool WaitFor(Func<bool> done) => SpinWait.SpinUntil(done, 5000);
+                Write("AH-64D_BLK_II_CPG", "Panel + ICP {E1435A60-329C-11f0-8004-444553540000}", Diff("keyDiffs", "added", "JOY_BTN20", "Cambiado en DCS"));
+                var dcs = WaitFor(() => Volatile.Read(ref updates) > 0) && File.ReadAllText(page).Contains("Cambiado en DCS") && Version() != first;
+                var good = File.ReadAllText(profile);
+                var second = Version();
+                File.WriteAllText(profile, good[..60]); // a medias: se conserva la hoja
+                Thread.Sleep(500);
+                var kept = Version() == second;
+                var before = Volatile.Read(ref updates);
+                File.WriteAllText(profile, good.Replace("\"Apache\"", "\"Apache nuevo\""));
+                var edited = WaitFor(() => Volatile.Read(ref updates) > before) && File.ReadAllText(page).Contains("Apache nuevo");
+                check(dcs && kept && edited, $"hoja vigilada: se rehace al cambiar DCS ({dcs}) o el perfil ({edited}); con el perfil a medias se conserva ({kept})");
+            }
         }
         finally
         {
