@@ -85,12 +85,30 @@ internal static class VrSessionTests
             var stereo = VrSessions.Parse(WithPimax(0, 0)[(WithPimax(0, 0).IndexOf('{'))..]);
             var qvOn = VrSessions.Parse(WithPimax(1, 1)[(WithPimax(1, 1).IndexOf('{'))..]);
             var ffrOn = VrSessions.Parse(WithPimax(0, 1)[(WithPimax(0, 1).IndexOf('{'))..]);
-            Check(stereo?.PimaxRendering == "estéreo" && stereo.QuadViews == false && qvOn?.PimaxRendering == "QV" && ffrOn?.PimaxRendering == "FFR"
-                  && flight.PimaxRendering is null,
-                  $"quad views / foveated de Pimax por sesión; sin el dato (registros viejos) = desconocido ({stereo?.PimaxRendering}, {qvOn?.PimaxRendering}, {ffrOn?.PimaxRendering})");
+            Check(stereo?.Rendering == "estéreo?" && stereo.QuadViews == false && qvOn?.Rendering == "QV" && ffrOn?.Rendering == "FFR?"
+                  && flight.Rendering is null,
+                  $"quad views / foveated de Pimax por sesión; sin el dato (registros viejos) = desconocido ({stereo?.Rendering}, {qvOn?.Rendering}, {ffrOn?.Rendering})");
             var merged = VrSessions.Merge([stereo! with { QuadViews = null, Foveated = null, Mission = "tempMission" }], [stereo!]);
-            Check(merged.Count == 1 && merged[0].Mission == "tempMission" && merged[0].PimaxRendering == "estéreo",
+            Check(merged.Count == 1 && merged[0].Mission == "tempMission" && merged[0].Rendering == "estéreo?",
                   "historial sin el dato de Pimax: se completa con lo nuevo y conserva la misión");
+
+            // Vistas de dcs.log: mandan sobre lo que diga Pimax (07/12/2026: quad views apagados en Pimax y DCS pintando 4 vistas).
+            string View(DateTime local, int n, string w, string h) =>
+                $"{local.ToUniversalTime():yyyy-MM-dd HH:mm:ss}.613 INFO    VISUALIZER (7356): [x][Info   ] OpenXR: Creating swapchain for view {n} with dimensions Width={w} Height={h} SampleCount=1\n";
+            var at = ffrOn!.Start.AddSeconds(-4);
+            File.WriteAllText(Path.Combine(saved, "Logs", "dcs.log"),
+                View(at, 0, "1636", "1316") + View(at, 1, "1636", "1316") + View(at, 2, "2056", "1652") + View(at, 3, "2056", "1652"));
+            var seen = VrSessions.WithViews([ffrOn, ffrOn with { Process = "FlightSimulator2024" }, ffrOn with { Start = ffrOn.Start.AddDays(-1), End = ffrOn.End.AddDays(-1) }],
+                VrSessions.ReadDcsLog(saved).Views);
+            Check(seen[0].Rendering == "QV" && seen[0].DcsViews is ["1636x1316", _, "2056x1652", _] && seen[1].Rendering == "FFR" && seen[2].Rendering == "FFR?",
+                  $"4 vistas en dcs.log = quad views aunque Pimax los tenga apagados; solo en su sesión de DCS ({seen[0].Rendering}, {seen[1].Rendering}, {seen[2].Rendering})");
+            File.WriteAllText(Path.Combine(saved, "Logs", "dcs.log"), View(at, 0, "4408", "5216") + View(at, 1, "4408", "5216"));
+            var whole = VrSessions.WithViews([qvOn! with { Foveated = false }], VrSessions.ReadDcsLog(saved).Views)[0];
+            Check(whole.Rendering == "estéreo" && VrSessions.Merge([qvOn], [whole])[0].DcsViews is { Count: 2 },
+                  "2 vistas = ojos enteros aunque Pimax ofrezca quad views; el historial se completa con las vistas");
+            var summer = new DateTime(2026, 7, 10, 18, 0, 0, DateTimeKind.Local);
+            File.WriteAllText(Path.Combine(saved, "Logs", "dcs.log"), View(summer, 0, "1", "1"));
+            Check(VrSessions.ReadDcsLog(saved).Views[0].When == summer, "las horas de dcs.log (UTC) se pasan a hora local, también en verano");
         }
         finally
         {

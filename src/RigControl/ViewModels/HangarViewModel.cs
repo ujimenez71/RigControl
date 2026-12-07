@@ -497,6 +497,7 @@ public sealed class HangarViewModel : ObservableObject, IDisposable
         var hangarName = model.Name;
         var modsText = await Task.Run(() =>
         {
+            VrSessions.TryRefresh(); // antes de que DCS borre el registro del último vuelo
             try
             {
                 var snapshots = SnapshotsFile.Load();

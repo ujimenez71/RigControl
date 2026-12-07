@@ -698,6 +698,16 @@ visor (`DcsBenchmark.Headset`: sin 120 Hz, 60 FPS ya no es "la mitad de 120"); e
 a true. Cada sesión de «Vuelos en VR» guarda `Headset` (último "HMD connected" del mismo archivo de PiService); las 24 del historial
 anteriores al 23/11 se marcaron a mano «Pimax Crystal Light» (copias `*.antes-de-dream-air` de graficos.json y sesiones-vr.json).
 graficos.json del usuario: Dream Air, 90 Hz. Primer vuelo con ella (23/11 18:01, DCS, 90 Hz con SS, QV): 45 FPS fijos, GPU 88 %.
+Vistas reales de DCS (07/12/2026, escenarios en `VrSessionTests` + vuelo real): `VrSession.DcsViews` = tamaños de «Creating swapchain for
+view» de dcs.log (4 = quad views: 0/1 periferia, 2/3 centro) y mandan sobre la configuración de Pimax (`Rendering`; «FFR?»/«estéreo?» =
+DCS sin dcs.log que lo confirme). dcs.log va en UTC: se pasa a hora local. DCS se relanza al arrancar y gasta sus dos registros, así que
+al abrir un hangar (app y RigProbe) se llama a `VrSessions.TryRefresh` antes de lanzar nada. Vuelo del 07/12 (70 min, 90 Hz con SS, Pimax
+a 0,9 y con SUS quad views apagados, DLSS Balanced): DCS pintó 4 vistas (centro 2056x1652, periferia 1636x1316), 45 FPS fijos, GPU 63 %.
+Esos quad views los da la capa OpenXR VectorXR (`C:\Program Files\VectorXR`; la instaló el usuario para eso, confirmado el 07/12). 24/11 sin SS: 67 FPS, GPU 94 %.
+VectorXR 0.21 (`%LOCALAPPDATA%\VectorXR`: `config\settings.json`, `config\turbo-metrics.json` = FPS por sesión, `logs\`; solo lectura): foveado por
+seguimiento ocular (funciona en todos los fotogramas), centro 40 % a escala 1,1, periferia 0,35, 32 % de los píxeles; Turbo activo, framegen no.
+El 07/12 DCS pasó esperando 10,9 de cada 22,2 ms. El FFR de Pimax sigue activo a la vez (posible doble foveado, sin probar a quitarlo).
+PENDIENTE: un vuelo como el del 07/12 sin Smart Smoothing para decidir 72/90 Hz y resolución.
 Siguiente: probarlo de verdad; luego `graficos optimizar` (varias configuraciones en un solo arranque con los "trials" del script) y
 medir en vuelos reales (y MSFS por SimConnect).
 

@@ -37,8 +37,8 @@ public sealed record VrSession
     public string? Mission { get; init; }
     /// <summary>
     /// Quad views de Pimax (runtime_enable_openxr_quadviews_fr) y foveated rendering fijo (runtime_enable_foveated_rendering)
-    /// en esa sesión; null = sesión guardada antes de apuntarlo (18/11/2026). Sin quad views en el runtime, DCS pinta los dos
-    /// ojos enteros aunque tenga quad views marcado: así fue el vuelo del 18/11/2026 tras actualizar Pimax Play.
+    /// en esa sesión; null = sesión guardada antes de apuntarlo (18/11/2026). Sin quad views en el runtime (ni en
+    /// otra capa, ver <see cref="DcsViews"/>), DCS pinta los dos ojos enteros aunque los tenga marcados: así fue el vuelo del 18/11/2026 tras actualizar Pimax Play.
     /// </summary>
     public bool? QuadViews { get; init; }
     public bool? Foveated { get; init; }
@@ -49,9 +49,27 @@ public sealed record VrSession
     /// </summary>
     public string? Headset { get; init; }
 
-    /// <summary>Lo que hizo Pimax con la imagen: "QV" (quad views), "FFR" (foveated fijo), "estéreo" o null si no consta.</summary>
-    public string? PimaxRendering => QuadViews is null && Foveated is null ? null
-        : QuadViews == true ? "QV" : Foveated == true ? "FFR" : "estéreo";
+    /// <summary>
+    /// Tamaño ("ancho x alto") de cada vista que pintó DCS, según dcs.log: 4 = quad views (0 y 1 periferia, 2 y 3 centro),
+    /// 2 = un ojo entero cada una. Manda sobre lo que diga Pimax: el 07/12/2026 Pimax tenía sus quad views apagados y DCS
+    /// pintaba 4 vistas. Null = no consta (DCS solo guarda el registro de los dos últimos arranques).
+    /// </summary>
+    public List<string>? DcsViews { get; init; }
+
+    /// <summary>
+    /// Cómo se pintó la imagen: "QV" (quad views), "FFR" (foveated fijo), "estéreo" o null si no consta. Con "?" = en DCS,
+    /// Pimax tenía los quad views apagados pero falta dcs.log para saber si los había por otro lado.
+    /// </summary>
+    public string? Rendering
+    {
+        get
+        {
+            if (DcsViews is { Count: >= 4 }) return "QV";
+            if (DcsViews is null && QuadViews is null && Foveated is null) return null;
+            if (DcsViews is null && QuadViews == true) return "QV";
+            return (Foveated == true ? "FFR" : "estéreo") + (DcsViews is null && Process == "DCS" ? "?" : "");
+        }
+    }
 
     public string Game => Process switch
     {
@@ -183,13 +201,21 @@ public static class VrSessions
         return DateTime.TryParseExact(clean, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
     }
 
-    private static readonly Regex MissionLine = new(@"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.\d+ .*loading mission from: ""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex MissionLine = new(@"loading mission from: ""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex ViewLine = new(@"Creating swapchain for view (\d+) with dimensions Width=(\d+) Height=(\d+)", RegexOptions.Compiled);
 
-    /// <summary>Misiones cargadas (hora, nombre sin .miz) en dcs.log y dcs.log.old de la carpeta de DCS.</summary>
-    public static List<(DateTime When, string Name)> DcsMissions(string? savedGamesDir)
+    /// <summary>Misiones cargadas (hora local, nombre sin .miz) en dcs.log y dcs.log.old de la carpeta de DCS.</summary>
+    public static List<(DateTime When, string Name)> DcsMissions(string? savedGamesDir) => ReadDcsLog(savedGamesDir).Missions;
+
+    /// <summary>
+    /// Misiones cargadas y vistas de OpenXR creadas ("ancho x alto" de cada una; la vista 0 empieza un grupo nuevo) en
+    /// dcs.log.old y dcs.log. Las horas de dcs.log son UTC y aquí salen en hora local, como las de Pimax.
+    /// </summary>
+    public static (List<(DateTime When, string Name)> Missions, List<(DateTime When, List<string> Views)> Views) ReadDcsLog(string? savedGamesDir)
     {
-        List<(DateTime, string)> list = [];
-        if (savedGamesDir is null) return list;
+        List<(DateTime, string)> missions = [];
+        List<(DateTime When, List<string> Views)> views = [];
+        if (savedGamesDir is null) return (missions, views);
         foreach (var name in new[] { "dcs.log.old", "dcs.log" })
         {
             var path = Path.Combine(savedGamesDir, "Logs", name);
@@ -200,16 +226,40 @@ public static class VrSessions
                 using var reader = new StreamReader(fs);
                 while (reader.ReadLine() is { } line)
                 {
-                    if (!line.Contains("loading mission from:", StringComparison.Ordinal)) continue;
-                    var m = MissionLine.Match(line);
-                    if (m.Success && DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
-                        list.Add((t, Path.GetFileNameWithoutExtension(m.Groups[2].Value.Replace('/', '\\'))));
+                    if (line.Contains("loading mission from:", StringComparison.Ordinal))
+                    {
+                        if (MissionLine.Match(line) is { Success: true } m && LogTime(line) is { } t)
+                            missions.Add((t, Path.GetFileNameWithoutExtension(m.Groups[1].Value.Replace('/', '\\'))));
+                    }
+                    else if (line.Contains("Creating swapchain for view", StringComparison.Ordinal))
+                    {
+                        if (ViewLine.Match(line) is not { Success: true } m || LogTime(line) is not { } t) continue;
+                        if (m.Groups[1].Value == "0") views.Add((t, []));
+                        if (views.Count > 0) views[^1].Views.Add($"{m.Groups[2].Value}x{m.Groups[3].Value}");
+                    }
                 }
             }
             catch (IOException) { }
         }
-        return list;
+        return (missions, views);
     }
+
+    /// <summary>Hora (UTC) del principio de una línea de dcs.log, en hora local.</summary>
+    private static DateTime? LogTime(string line) =>
+        line.Length >= 19 && DateTime.TryParseExact(line.AsSpan(0, 19), "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out var t) ? t : null;
+
+    /// <summary>
+    /// Pone a cada sesión de DCS las últimas vistas que creó DCS antes de su final (las crea unos segundos antes de que
+    /// Pimax dé la sesión por empezada).
+    /// </summary>
+    public static List<VrSession> WithViews(IEnumerable<VrSession> sessions, List<(DateTime When, List<string> Views)> views) =>
+        [.. sessions.Select(s =>
+        {
+            if (s.DcsViews is not null || s.Process != "DCS") return s;
+            var last = views.LastOrDefault(v => v.When >= s.Start.AddMinutes(-1) && v.When <= s.End).Views;
+            return last is null ? s : s with { DcsViews = last };
+        })];
 
     /// <summary>Pone a cada sesión de DCS sin misión las que se cargaron entre su inicio y su final.</summary>
     public static List<VrSession> WithMissions(IEnumerable<VrSession> sessions, List<(DateTime When, string Name)> missions) =>
@@ -253,15 +303,28 @@ public static class VrSessions
                 QuadViews = h.QuadViews ?? f.QuadViews,
                 Foveated = h.Foveated ?? f.Foveated,
                 Headset = h.Headset ?? f.Headset,
+                DcsViews = h.DcsViews ?? f.DcsViews,
             };
         }
         return [.. map.Values.OrderByDescending(s => s.Start)];
     }
 
-    /// <summary>Lee Pimax, le pone las misiones de DCS, lo junta con el historial, lo guarda y lo devuelve.</summary>
+    /// <summary>
+    /// Refresh al abrir un hangar, sin fallar nunca: DCS se relanza al arrancar y con eso gasta los dos registros que guarda,
+    /// así que la misión y las vistas del vuelo anterior hay que apuntarlas antes de abrirlo.
+    /// </summary>
+    public static void TryRefresh()
+    {
+        if (!Directory.Exists(PimaxInfo.LogDir)) return;
+        try { Refresh(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Lee Pimax, le pone las misiones y las vistas de DCS, lo junta con el historial, lo guarda y lo devuelve.</summary>
     public static List<VrSession> Refresh(string? pimaxLogDir = null, string? dcsSavedGames = null, string? historyPath = null)
     {
-        var fresh = WithMissions(ReadPimax(pimaxLogDir), DcsMissions(dcsSavedGames ?? DcsBenchmark.FindSavedGames()));
+        var (missions, views) = ReadDcsLog(dcsSavedGames ?? DcsBenchmark.FindSavedGames());
+        var fresh = WithViews(WithMissions(ReadPimax(pimaxLogDir), missions), views);
         var all = Merge(LoadHistory(historyPath), fresh);
         try { SaveHistory(all, historyPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         return all;
