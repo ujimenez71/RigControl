@@ -20,6 +20,17 @@ public sealed record VrSession
     public string Process { get; init; } = "";
     public int TargetHz { get; init; }
     public bool SmartSmoothing { get; init; }
+    /// <summary>
+    /// Bloqueo a la mitad del refresco de Pimax Play (runtime_dbg_force_framerate_divide_by = 2): el juego va a la mitad aunque
+    /// pueda con más, con o sin Smart Smoothing. Null = sesión guardada antes de apuntarlo (07/12/2026).
+    /// </summary>
+    public bool? HalfLock { get; init; }
+    /// <summary>
+    /// FPS medios y fotograma del 1 % peor (ms) que entregó el juego según VectorXR, si lo usaba. Con su Turbo activo, la
+    /// cifra de Pimax sale más alta que la real (07/12/2026: 89,8 de mediana frente a 85,9). Incluye las cargas de misión.
+    /// </summary>
+    public double? RealFps { get; init; }
+    public double? RealP99Ms { get; init; }
     public string? Resolution { get; init; }
     public double AvgFps { get; init; }
     public double MedianFps { get; init; }
@@ -83,7 +94,7 @@ public sealed record VrSession
     public bool IsBenchmark => Mission?.Contains("rigcontrol_bench", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
-    /// Veredicto en pocas palabras: si llegó al refresco, si estuvo fija a la mitad (Smart Smoothing) o no llegó.
+    /// Veredicto en pocas palabras: si llegó al refresco, si estuvo fija a la mitad (bloqueo de Pimax o Smart Smoothing) o no llegó.
     /// Con la mediana: la media la hunden los segundos a 0 de menús y cargas.
     /// </summary>
     public string Verdict
@@ -97,12 +108,15 @@ public sealed record VrSession
             if (MedianFps >= t * 0.95)
             {
                 // Lo que está por debajo de 50 FPS es la mitad del refresco (Smart Smoothing), cargas o menús.
-                if (P5Fps >= t * 0.9 && Below50 < 0.05) return $"Llega a {t} Hz";
+                if (P5Fps >= t * 0.9 && Below50 < 0.05)
+                    return RealFps is not { } real || real >= t * 0.97 ? $"Llega a {t} Hz"
+                        : real >= t * 0.9 ? $"Casi llega a {t} Hz: {real:0} FPS reales de media"
+                        : $"No llega: {real:0} FPS reales de media";
                 if (Below50 <= 0.2) return $"Llega a {t} Hz casi siempre (con caídas)";
                 return $"Llega a {t} Hz el {(1 - Below50) * 100:0} % del tiempo";
             }
             if (Math.Abs(MedianFps - t / 2.0) <= t * 0.03)
-                return $"A la mitad ({t / 2} FPS)" + (SmartSmoothing ? ", Smart Smoothing" : "");
+                return $"A la mitad ({t / 2} FPS)" + (HalfLock == true ? ", bloqueo de Pimax" : SmartSmoothing ? ", Smart Smoothing" : "");
             return $"No llega: {MedianFps:0} FPS de mediana";
         }
     }
@@ -166,6 +180,7 @@ public static class VrSessions
                 Process = Str(game["client_process"]) ?? "?",
                 TargetHz = (int)Num(fps?["fps_target"]),
                 SmartSmoothing = Num(ints?["runtime_dbg_asw_enable"]) == 1,
+                HalfLock = ints?["runtime_dbg_force_framerate_divide_by"] is { } divide ? Num(divide) >= 2 : null,
                 QuadViews = Flag(ints?["runtime_enable_openxr_quadviews_fr"]),
                 Foveated = Flag(ints?["runtime_enable_foveated_rendering"]),
                 Resolution = Str(game["client_resolution"]),
@@ -270,6 +285,42 @@ public static class VrSessions
             return names.Count == 0 ? s : s with { Mission = string.Join(", ", names) };
         })];
 
+    /// <summary>Medidas por sesión de la capa OpenXR VectorXR (solo lectura; guarda unas pocas sesiones).</summary>
+    public static string VectorXrMetricsPath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VectorXR", "config", "turbo-metrics.json");
+
+    /// <summary>
+    /// Pone a cada sesión los FPS reales de VectorXR: mismo programa e inicio a menos de un minuto (el más cercano). De cada
+    /// sesión de VectorXR vale el tramo más largo (con Turbo o sin él): el otro son los segundos del arranque.
+    /// </summary>
+    public static List<VrSession> WithVectorXr(IEnumerable<VrSession> sessions, string? metricsPath = null)
+    {
+        metricsPath ??= VectorXrMetricsPath;
+        List<(string Process, DateTime Start, double Fps, double P99)> found = [];
+        try
+        {
+            if (File.Exists(metricsPath))
+            {
+                using var fs = new FileStream(metricsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                foreach (var x in JsonNode.Parse(fs)?["sessions"] as JsonArray ?? [])
+                {
+                    if (x?["live"] is JsonValue live && live.TryGetValue<bool>(out var isLive) && isLive) continue;
+                    if ((x?["buckets"] as JsonArray)?.MaxBy(b => Num(b?["seconds"])) is not { } main || Num(main["seconds"]) <= 0) continue;
+                    found.Add((Path.GetFileNameWithoutExtension(Str(x["appName"]) ?? ""),
+                               DateTimeOffset.FromUnixTimeSeconds((long)Num(x["startedUnixSeconds"])).LocalDateTime,
+                               Math.Round(Num(main["frames"]) / Num(main["seconds"]), 1), Num(main["p99FrameMs"])));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentOutOfRangeException) { }
+        return [.. sessions.Select(s =>
+        {
+            var near = found.Where(f => f.Process.Equals(s.Process, StringComparison.OrdinalIgnoreCase) && (f.Start - s.Start).Duration() <= TimeSpan.FromMinutes(1))
+                            .OrderBy(f => (f.Start - s.Start).Duration()).ToList();
+            return near.Count == 0 ? s : s with { RealFps = near[0].Fps, RealP99Ms = near[0].P99 };
+        })];
+    }
+
     public static List<VrSession> LoadHistory(string? path = null)
     {
         path ??= HistoryPath;
@@ -304,6 +355,9 @@ public static class VrSessions
                 Foveated = h.Foveated ?? f.Foveated,
                 Headset = h.Headset ?? f.Headset,
                 DcsViews = h.DcsViews ?? f.DcsViews,
+                HalfLock = h.HalfLock ?? f.HalfLock,
+                RealFps = h.RealFps ?? f.RealFps,
+                RealP99Ms = h.RealP99Ms ?? f.RealP99Ms,
             };
         }
         return [.. map.Values.OrderByDescending(s => s.Start)];
@@ -320,11 +374,11 @@ public static class VrSessions
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    /// <summary>Lee Pimax, le pone las misiones y las vistas de DCS, lo junta con el historial, lo guarda y lo devuelve.</summary>
-    public static List<VrSession> Refresh(string? pimaxLogDir = null, string? dcsSavedGames = null, string? historyPath = null)
+    /// <summary>Lee Pimax, le pone las misiones y las vistas de DCS y los FPS de VectorXR, lo junta con el historial, lo guarda y lo devuelve.</summary>
+    public static List<VrSession> Refresh(string? pimaxLogDir = null, string? dcsSavedGames = null, string? historyPath = null, string? vectorXrMetrics = null)
     {
         var (missions, views) = ReadDcsLog(dcsSavedGames ?? DcsBenchmark.FindSavedGames());
-        var fresh = WithViews(WithMissions(ReadPimax(pimaxLogDir), missions), views);
+        var fresh = WithVectorXr(WithViews(WithMissions(ReadPimax(pimaxLogDir), missions), views), vectorXrMetrics);
         var all = Merge(LoadHistory(historyPath), fresh);
         try { SaveHistory(all, historyPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         return all;

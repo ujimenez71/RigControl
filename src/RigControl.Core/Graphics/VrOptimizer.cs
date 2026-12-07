@@ -95,7 +95,7 @@ public sealed class VrOptimizer(DcsBenchmark bench, HeadsetInfo headset)
         // Todas las pruebas clavadas a la mitad del refresco = Smart Smoothing ha fijado el ritmo y no deja ver
         // diferencias (17/11/2026: 45 FPS exactos en las 8 pruebas a 90 Hz). No se concluye nada.
         var locked = !holds && tests.All(t => LockedAtHalf(t.Result.Total, hz));
-        if (locked) progress?.Report($"Todas las pruebas quedaron fijas a {hz / 2} FPS (la mitad): Smart Smoothing no deja ver diferencias.");
+        if (locked) progress?.Report($"Todas las pruebas quedaron fijas a {hz / 2} FPS (la mitad): Smart Smoothing (o el bloqueo a la mitad de Pimax Play) no deja ver diferencias.");
 
         List<(DcsSetting Setting, int From, int To, double Score)> chosen = [];
         FrameStats? reached = null;     // cifras de la configuración recomendada (si se ha medido)
@@ -170,7 +170,7 @@ public sealed class VrOptimizer(DcsBenchmark bench, HeadsetInfo headset)
             notes.Insert(0, $"Con estos cambios aún NO llega a {hz} Hz ({st.AvgFps:0.0} FPS de media frente a {baseline.AvgFps:0.0}), " +
                             "pero es lo que más mejora sin perder mucho. Para llegar del todo: DLSS en un modo más rápido o menos resolución en Pimax Play.");
         if (locked)
-            notes.Insert(0, $"NO CONCLUYENTE: todas las pruebas quedaron fijas a {hz / 2} FPS, la mitad de {hz} Hz. Smart Smoothing de Pimax " +
+            notes.Insert(0, $"NO CONCLUYENTE: todas las pruebas quedaron fijas a {hz / 2} FPS, la mitad de {hz} Hz. Smart Smoothing (o el bloqueo a la mitad, quítalo también) de Pimax " +
                             "bloquea el ritmo cuando DCS no llega y así todas las configuraciones salen iguales. Desactívalo en Pimax Play " +
                             "mientras optimizas (vuelve a activarlo después) y repite.");
         // Sin cambios no hay perfil: sería una copia de lo actual.

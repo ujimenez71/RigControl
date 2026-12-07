@@ -707,7 +707,12 @@ Esos quad views los da la capa OpenXR VectorXR (`C:\Program Files\VectorXR`; la 
 VectorXR 0.21 (`%LOCALAPPDATA%\VectorXR`: `config\settings.json`, `config\turbo-metrics.json` = FPS por sesión, `logs\`; solo lectura): foveado por
 seguimiento ocular (funciona en todos los fotogramas), centro 40 % a escala 1,1, periferia 0,35, 32 % de los píxeles; Turbo activo, framegen no.
 El 07/12 DCS pasó esperando 10,9 de cada 22,2 ms. El FFR de Pimax sigue activo a la vez (posible doble foveado, sin probar a quitarlo).
-PENDIENTE: un vuelo como el del 07/12 sin Smart Smoothing para decidir 72/90 Hz y resolución.
+OJO: los 45 FPS del 06/12 y 07/12 (11:47) los fijaba el bloqueo a la mitad de Pimax Play (`runtime_dbg_force_framerate_divide_by` 2 en el
+resumen de PiService; `VrSession.HalfLock`, «½» en la columna Visor), no falta de potencia.
+Vuelo del 07/12 13:30 (58 min, 90 Hz, SIN SS ni bloqueo, lo demás igual): Pimax 89,8 de mediana, pero con Turbo de VectorXR esa cifra es
+optimista: fotogramas reales de DCS (turbo-metrics) 85,9 de media, p99 17 ms; primeros 8 min a 68-88, desde 13:47 casi siempre 88-90
+con bajadas a 75-82; GPU 86 % (> 80 % el 91 % del tiempo) = sin margen para subir resolución a 90 Hz. Recomendado: 90 Hz sin SS ni bloqueo.
+Columna «Reales» (`RealFps`/`RealP99Ms`, `WithVectorXr`): sale de turbo-metrics.json, se guarda en el historial y cuenta en el veredicto.
 Siguiente: probarlo de verdad; luego `graficos optimizar` (varias configuraciones en un solo arranque con los "trials" del script) y
 medir en vuelos reales (y MSFS por SimConnect).
 

@@ -109,6 +109,31 @@ internal static class VrSessionTests
             var summer = new DateTime(2026, 7, 10, 18, 0, 0, DateTimeKind.Local);
             File.WriteAllText(Path.Combine(saved, "Logs", "dcs.log"), View(summer, 0, "1", "1"));
             Check(VrSessions.ReadDcsLog(saved).Views[0].When == summer, "las horas de dcs.log (UTC) se pasan a hora local, también en verano");
+
+            // Bloqueo a la mitad de Pimax Play y FPS reales de VectorXR (07/12/2026).
+            VrSession Locked(int divide)
+            {
+                var line = Body("2026-12-07 11:47:11", "2026-12-07 12:57M:41S", 4230, "DCS", 90, 1, 45, 45, 1, 0)
+                    .Replace("\"runtime_dbg_asw_enable\":1", $"\"runtime_dbg_asw_enable\":1,\"runtime_dbg_force_framerate_divide_by\":{divide}");
+                return VrSessions.Parse(line[line.IndexOf('{')..])!;
+            }
+            Check(Locked(2) is { HalfLock: true, Verdict: "A la mitad (45 FPS), bloqueo de Pimax" }
+                  && Locked(1) is { HalfLock: false, Verdict: "A la mitad (45 FPS), Smart Smoothing" } && flight.HalfLock is null,
+                  "a la mitad: distingue el bloqueo de Pimax Play de Smart Smoothing");
+            var full = Locked(1) with { SmartSmoothing = false, MedianFps = 89.8, P5Fps = 86.5, Below50 = 0 };
+            var unix = new DateTimeOffset(full.Start).ToUnixTimeSeconds();
+            var metrics = Path.Combine(root, "turbo-metrics.json");
+            string Metric(long start, string live, int frames) =>
+                $"{{\"appName\":\"DCS.exe\",\"live\":{live},\"startedUnixSeconds\":{start},\"buckets\":[{{\"state\":\"off\",\"frames\":264,\"seconds\":5.72,\"p99FrameMs\":256.00}}," +
+                $"{{\"state\":\"async\",\"frames\":{frames},\"seconds\":1000.00,\"p99FrameMs\":17.00}}]}}";
+            File.WriteAllText(metrics, $"{{\"version\":1,\"sessions\":[{Metric(unix, "true", 10000)},{Metric(unix + 2, "false", 85900)},{Metric(unix - 400, "false", 44000)}]}}");
+            var real = VrSessions.WithVectorXr([full, full with { Process = "FlightSimulator2024" }], metrics);
+            Check(real[0] is { RealFps: 85.9, RealP99Ms: 17, Verdict: "Casi llega a 90 Hz: 86 FPS reales de media" } && real[1].RealFps is null
+                  && full.Verdict == "Llega a 90 Hz" && (full with { RealFps = 89.5 }).Verdict == "Llega a 90 Hz",
+                  $"FPS reales de VectorXR en su sesión (tramo largo, no las abiertas ni otras) y en el veredicto ({real[0].Verdict})");
+            File.WriteAllText(metrics, "{roto");
+            Check(VrSessions.WithVectorXr([full], metrics)[0].RealFps is null && VrSessions.Merge([full with { HalfLock = null }], [real[0]])[0] is { RealFps: 85.9, HalfLock: false },
+                  "VectorXR ilegible = sin dato; el historial se completa con el bloqueo y los FPS reales");
         }
         finally
         {

@@ -224,7 +224,7 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <TextBlock TextWrapping="Wrap" Opacity="0.8"
-                               Text="Cada sesión de juego en el visor, tal como la resume Pimax Play al cerrar el juego: vale también para tus vuelos normales, sin instalar nada. «Mediana» = FPS más habituales; «5 % bajo» = FPS en los peores momentos; «&lt; 50 FPS» = tiempo a la mitad del refresco (Smart Smoothing), en cargas o en menús. Pimax cuenta los menús y las cargas, así que la mediana dice más que la media. RigControl guarda su propio historial (Pimax borra los registros viejos)." />
+                               Text="Cada sesión de juego en el visor, tal como la resume Pimax Play al cerrar el juego: vale también para tus vuelos normales, sin instalar nada. «Mediana» = FPS más habituales; «Reales» = FPS medios que entregó el juego según VectorXR (con su Turbo, la cifra de Pimax sale algo alta); «½» = bloqueo a la mitad de Pimax Play; «5 % bajo» = FPS en los peores momentos; «&lt; 50 FPS» = tiempo a la mitad del refresco (Smart Smoothing), en cargas o en menús. Pimax cuenta los menús y las cargas, así que la mediana dice más que la media. RigControl guarda su propio historial (Pimax borra los registros viejos)." />
                     <WrapPanel Grid.Row="1" Margin="0,10,0,0">
                         <Button Content="↻  Actualizar" Click="RefreshFlights_Click" MinWidth="110" />
                         <CheckBox Content="Solo vuelos (sin sesiones cortas, sin imagen ni mediciones de RigControl)" IsChecked="{Binding OnlyFlights}"
@@ -238,6 +238,7 @@
                             <DataGridTextColumn Header="Duración" Binding="{Binding Duration}" Width="Auto" />
                             <DataGridTextColumn Header="Visor" Binding="{Binding Hz}" Width="Auto" />
                             <DataGridTextColumn Header="Mediana" Binding="{Binding Median}" Width="Auto" FontWeight="SemiBold" />
+                            <DataGridTextColumn Header="Reales" Binding="{Binding Real}" Width="Auto" />
                             <DataGridTextColumn Header="5 % bajo" Binding="{Binding P5}" Width="Auto" />
                             <DataGridTextColumn Header="&lt; 50 FPS" Binding="{Binding Below50}" Width="Auto" />
                             <DataGridTextColumn Header="GPU" Binding="{Binding Gpu}" Width="Auto">

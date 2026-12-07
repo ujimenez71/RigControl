@@ -34,8 +34,9 @@ public sealed class VrSessionRow(VrSession s)
     public string When => s.Start.ToString("dd/MM HH:mm");
     public string Game => s.Game;
     public string Duration => s.Seconds < 60 ? $"{s.Seconds} s" : $"{s.Seconds / 60} min";
-    public string Hz => s.TargetHz > 0 ? $"{s.TargetHz} Hz" + (s.SmartSmoothing ? " · SS" : "") + (s.Rendering is { } r ? " · " + r : "") : "?";
+    public string Hz => s.TargetHz > 0 ? $"{s.TargetHz} Hz" + (s.SmartSmoothing ? " · SS" : "") + (s.HalfLock == true ? " · ½" : "") + (s.Rendering is { } r ? " · " + r : "") : "?";
     public string Median => s.MedianFps.ToString("0");
+    public string Real => s.RealFps?.ToString("0") ?? "—";
     public string P5 => s.P5Fps.ToString("0");
     public string Below50 => $"{s.Below50 * 100:0} %";
     public string Gpu => $"{s.AvgGpu:0} %";
@@ -43,6 +44,8 @@ public sealed class VrSessionRow(VrSession s)
                                (s.Resolution is null ? "" : $" Resolución por ojo {s.Resolution}.") +
                                (s.Headset is null ? "" : $" Visor: {s.Headset}.") +
                                (s.DcsViews is not { Count: >= 2 } v ? "" : v.Count >= 4 ? $" DCS pintó quad views: centro {v[2]}, periferia {v[0]} por ojo." : $" DCS pintó cada ojo entero: {v[0]}.") +
+                               (s.RealFps is not { } real ? "" : $" VectorXR: {real:0.0} FPS reales de media; el 1 % peor, {s.RealP99Ms:0.0} ms o más por fotograma.") +
+                               (s.HalfLock == true ? " Bloqueo a la mitad del refresco activo en Pimax Play." : "") +
                                (s.QuadViews is null && s.Foveated is null ? "" : $" Pimax: quad views {(s.QuadViews == true ? "sí" : "no")}, foveated fijo {(s.Foveated == true ? "sí" : "no")}.");
     /// <summary>Veredicto y, debajo, la misión (o «Medición de RigControl»).</summary>
     public string Result => s.Verdict + (Mission.Length > 0 ? "\n" + Mission : "");
