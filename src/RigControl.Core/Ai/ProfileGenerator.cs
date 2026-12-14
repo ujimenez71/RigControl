@@ -342,9 +342,10 @@ public sealed partial class ProfileGenerator
         }
 
         // Nombres de controles: en acciones, condiciones, luces e icp (basta con buscarlos en el texto).
-        var bindingsText = string.Join("\n", file.Bindings.Select(b => b.Action)
+        var bindingsText = string.Join("\n", file.Bindings.SelectMany(b => b.AllActions())
             .Concat(file.Lights.Values.Select(v => v.ToString()))
             .Concat(file.Icp)
+            .Concat(file.Voice.SelectMany(v => v.AllActions().Append(v.Reply ?? "").Append(v.When is null ? "" : JsonSerializer.Serialize(v.When))))
             .Concat(file.Bindings.Select(b => b.When is null ? "" : JsonSerializer.Serialize(b.When)))
             .Concat(file.Layers.Values.Select(l => JsonSerializer.Serialize(l))));
         if (dcs is { Count: > 0 })
@@ -354,7 +355,7 @@ public sealed partial class ProfileGenerator
                 if (!names.Contains(n)) problems.Add($"ERROR D:{n} no existe en los controles de DCS-BIOS de este avión.");
         }
         if (msfsInputEvents is { Count: > 0 })
-            foreach (var b in file.Bindings.Select(b => b.Action).Where(a => a.StartsWith("B:", StringComparison.OrdinalIgnoreCase)))
+            foreach (var b in file.Bindings.SelectMany(b => b.AllActions()).Concat(file.Voice.SelectMany(v => v.AllActions())).Where(a => a.StartsWith("B:", StringComparison.OrdinalIgnoreCase)))
             {
                 var name = b[2..].Split('=')[0].Trim();
                 if (!msfsInputEvents.Contains(name)) problems.Add($"ERROR B:{name} no existe en el avión cargado en MSFS.");
@@ -362,7 +363,7 @@ public sealed partial class ProfileGenerator
 
         var ok = problems.Count == 0 || problems.All(p => !p.StartsWith("ERROR", StringComparison.Ordinal));
         var text = problems.Count == 0
-            ? $"OK: {file.Bindings.Count} bindings, {file.Lights.Count} luces, {file.Icp.Count} líneas de ICP, sin errores ni duplicados."
+            ? $"OK: {file.Bindings.Count} bindings, {file.Lights.Count} luces, {file.Icp.Count} líneas de ICP{(file.Voice.Count > 0 ? $", {file.Voice.Count} órdenes de voz" : "")}, sin errores ni duplicados."
             : (ok ? "OK con avisos:\n" : $"{problems.Count(p => p.StartsWith("ERROR"))} errores:\n") + string.Join("\n", problems.Distinct());
         return new ValidationResult(file, report, ok, text);
     }

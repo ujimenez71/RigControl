@@ -25,10 +25,11 @@ public interface ISimOutput
 ///  - Con "repeatMs", un hold con K:/B:/L:/D: se reenvía cada tantos ms hasta el FIN (sin registrar
 ///    cada repetición).
 ///  - sin prefijo: solo se registra.
+///  - lista ("actions"): un paso tras otro desde Tick, con su espera; si falla uno, sigue con los demás.
 /// Con dryRun no se envía nada. Sin asignaciones en OnAction/Tick salvo el texto del registro.
 /// </summary>
 public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, bool dryRun, DcsBiosOutput? dcs = null,
-                                     Il2Telemetry? il2 = null)
+                                     Il2Telemetry? il2 = null, Voice.VoiceOutput? voice = null)
     : IActionSink, IDisposable
 {
     private const int MaxRepeats = 16;
@@ -42,10 +43,25 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
     /// </summary>
     public double[] Values => _values;
 
+    /// <summary>La última acción salió (o era simulada): para no confirmar por voz algo que no se ha enviado.</summary>
+    public bool LastSent { get; private set; } = true;
+
     public void OnAction(Binding binding, ActionPhase phase, long timeMs)
     {
-        var a = binding.Output;
+        if (binding.Steps.Length > 0)
+        {
+            if (phase == ActionPhase.Trigger && !StartMacro(binding, timeMs))
+                ConsoleActionSink.Print(binding, phase, "(ya está en marcha: no se repite)");
+            return;
+        }
+        ConsoleActionSink.Print(binding, phase, Execute(binding, binding.Output, phase, timeMs));
+    }
+
+    /// <summary>Envía una acción y devuelve la nota para el registro ("" = enviada sin más). Deja LastSent.</summary>
+    private string Execute(Binding binding, ActionSpec a, ActionPhase phase, long timeMs)
+    {
         var result = "";
+        LastSent = true;
 
         if (a.Kind == ActionKind.Key && a.Keys is { } keys)
         {
@@ -53,6 +69,12 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
             else if (phase == ActionPhase.Trigger) keyboard.Tap(keys, timeMs);
             else if (phase == ActionPhase.Start) keyboard.Down(keys);
             else keyboard.Up(keys);
+        }
+        else if (a.Kind == ActionKind.Listen)
+        {
+            // Solo afecta a VoiceAttack, no al simulador: vale también en simulación.
+            bool? on = phase switch { ActionPhase.Start => true, ActionPhase.End => false, _ => null };
+            if (voice is null || !voice.Listen(on)) { result = "(VoiceAttack no está conectado)"; LastSent = false; }
         }
         else if (a.IsExternal)
         {
@@ -69,7 +91,7 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
             }
             else if (a.Kind == ActionKind.DcsBios)
             {
-                if (dcs is null || !dcs.IsActive) result = "(enviado, pero DCS-BIOS no manda datos)";
+                if (dcs is null || !dcs.IsActive) { result = "(enviado, pero DCS-BIOS no manda datos)"; LastSent = false; }
                 var ok = phase switch
                 {
                     ActionPhase.Trigger => dcs?.Send(a, tap: true) ?? false,
@@ -77,18 +99,84 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
                     _ => a.DcsRelease is null || (dcs?.Release(a) ?? false),
                 };
                 if (!ok && result.Length == 0) result = "(no se pudo enviar a DCS-BIOS)";
+                LastSent &= ok;
             }
             else if (phase != ActionPhase.End)
             {
                 if (sim is null || !sim.IsConnected) result = "(sin conexión con el simulador)";
                 else if (!sim.Send(a)) result = "(el simulador no lo aceptó)";
+                LastSent = result.Length == 0;
             }
 
             if (result.Length == 0 && binding.RepeatMs > 0 && phase == ActionPhase.Start)
                 result = $"(repitiendo cada {binding.RepeatMs} ms)";
         }
 
-        ConsoleActionSink.Print(binding, phase, result);
+        return result;
+    }
+
+    // ------------------------------------------------------------ listas de acciones
+
+    private const int MaxMacros = 8;
+    private readonly Binding?[] _macros = new Binding?[MaxMacros];
+    private readonly int[] _macroStep = new int[MaxMacros];
+    private readonly long[] _macroAt = new long[MaxMacros];
+    private readonly int[] _macroFailed = new int[MaxMacros];
+
+    /// <summary>Una lista ha terminado (todos los pasos y sus esperas): cuántos pasos no han salido.</summary>
+    public Action<Binding, int>? MacroFinished { get; set; }
+
+    /// <summary>Listas en marcha (para pruebas).</summary>
+    public int ActiveMacros => _macros.Count(m => m is not null);
+
+    /// <summary>
+    /// Empieza una lista: el primer paso sale ya y los demás desde Tick. False si esa misma lista está en marcha
+    /// (repetirla a medias descolocaría los interruptores) o si hay demasiadas a la vez.
+    /// </summary>
+    public bool StartMacro(Binding binding, long timeMs)
+    {
+        if (Array.IndexOf(_macros, binding) >= 0) return false;
+        var slot = Array.IndexOf(_macros, null);
+        if (slot < 0) return false;
+        _macros[slot] = binding;
+        _macroStep[slot] = 0;
+        _macroFailed[slot] = 0;
+        _macroAt[slot] = timeMs;
+        ConsoleActionSink.Print(binding, ActionPhase.Trigger, $"({binding.Steps.Length} acciones)");
+        RunMacro(slot, timeMs);
+        return true;
+    }
+
+    /// <summary>Como mucho un paso por ciclo: aunque el bucle se retrase, nunca salen dos pegados.</summary>
+    private void RunMacro(int slot, long timeMs)
+    {
+        if (_macros[slot] is not { } binding || timeMs < _macroAt[slot]) return;
+        var i = _macroStep[slot];
+        if (i >= binding.Steps.Length)
+        {
+            _macros[slot] = null;
+            var failed = _macroFailed[slot];
+            if (failed > 0) Log.Warning($"{binding.Trigger}: {failed} de {binding.Steps.Length} acciones no han salido.");
+            MacroFinished?.Invoke(binding, failed);
+            return;
+        }
+        var step = binding.Steps[i];
+        var result = Execute(binding, step.Output, ActionPhase.Trigger, timeMs);
+        if (!LastSent) _macroFailed[slot]++;
+        Log.Action($"   {i + 1}/{binding.Steps.Length}  {step.Action}{(result.Length == 0 ? "" : "  " + result)}");
+        _macroStep[slot] = i + 1;
+        _macroAt[slot] = timeMs + step.WaitMs;
+    }
+
+    /// <summary>Al cambiar o recargar el perfil: lo que falte era de otro avión o de una versión vieja de la lista.</summary>
+    private void StopMacros()
+    {
+        for (var i = 0; i < MaxMacros; i++)
+        {
+            if (_macros[i] is not { } b) continue;
+            Log.Warning($"{b.Trigger}: lista interrumpida en la acción {Math.Min(_macroStep[i] + 1, b.Steps.Length)} de {b.Steps.Length} (ha cambiado el perfil).");
+            _macros[i] = null;
+        }
     }
 
     public void Tick(long timeMs)
@@ -98,6 +186,7 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
         dcs?.Tick(timeMs);
         il2?.Tick(timeMs);
         MergeValues();
+        for (var i = 0; i < MaxMacros; i++) RunMacro(i, timeMs);
 
         for (var i = 0; i < MaxRepeats; i++)
         {
@@ -115,6 +204,7 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
     {
         // EndHolds ya ha cerrado los hold del perfil anterior; esto es solo por seguridad.
         Array.Clear(_repeating);
+        StopMacros();
         sim?.Prepare(profile);
         dcs?.Prepare(profile);
         il2?.Prepare(profile);

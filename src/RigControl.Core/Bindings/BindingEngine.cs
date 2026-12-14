@@ -12,6 +12,12 @@ public interface IActionSink
 
     /// <summary>Valores actuales de CompiledProfile.WatchedVars, para las condiciones "state" (NaN = sin dato).</summary>
     double[] Values => [];
+
+    /// <summary>Siguiente frase reconocida por VoiceAttack (clave de VoiceCommand), o null.</summary>
+    string? NextPhrase() => null;
+
+    /// <summary>Una orden de voz que toca ejecutar.</summary>
+    void OnVoice(Voice.VoiceCommand command, long timeMs) => OnAction(command.Binding, ActionPhase.Trigger, timeMs);
 }
 
 /// <summary>
@@ -49,6 +55,7 @@ public sealed class BindingEngine
     /// <summary>[hueco][gesto] -> bindings de ese disparador.</summary>
     private readonly Binding[][][] _byInput;
     private readonly SequenceGroup[] _sequences;
+    private readonly Voice.VoiceCommand[] _voice;
 
     private sealed class SequenceGroup(int[] steps, Binding[] bindings)
     {
@@ -61,6 +68,7 @@ public sealed class BindingEngine
     public BindingEngine(CompiledProfile profile, IActionSink sink)
     {
         _sink = sink;
+        _voice = profile.Voice;
         _longMs = profile.Timing.LongMs;
         _doubleMs = profile.Timing.DoubleMs;
         _sequenceMs = profile.Timing.SequenceMs;
@@ -144,6 +152,32 @@ public sealed class BindingEngine
             if (_down[slot] && !_longFired[slot] && !_consumed[slot] && timeMs - _downAt[slot] >= _longMs)
                 FireLong(slot, timeMs);
         }
+    }
+
+    /// <summary>Frase de voz: misma prioridad que en un botón (ganan las condicionadas que se cumplen).</summary>
+    public Voice.VoiceResult Say(string key, long timeMs)
+    {
+        var known = false;
+        var anyConditional = false;
+        foreach (var v in _voice)
+        {
+            v.Matched = v.Key.Equals(key, StringComparison.OrdinalIgnoreCase);
+            if (!v.Matched) continue;
+            known = true;
+            if (v.Binding.When is null) continue;
+            v.Matched = v.Binding.When.Evaluate(_down, _sink.Values);
+            anyConditional |= v.Matched;
+        }
+        if (!known) return Voice.VoiceResult.Unknown;
+
+        var done = false;
+        foreach (var v in _voice)
+        {
+            if (!v.Matched || v.Binding.When is null == anyConditional) continue;
+            _sink.OnVoice(v, timeMs);
+            done = true;
+        }
+        return done ? Voice.VoiceResult.Done : Voice.VoiceResult.NoCondition;
     }
 
     private void OnDown(int slot, long t)

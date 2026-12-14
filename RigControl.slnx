@@ -3,6 +3,7 @@
     <Project Path="src/RigControl.Core/RigControl.Core.csproj" />
     <Project Path="src/RigControl/RigControl.csproj" />
     <Project Path="src/RigProbe/RigProbe.csproj" />
+    <Project Path="src/RigControl.VoiceAttack/RigControl.VoiceAttack.csproj" />
     <Project Path="src/HapticSeat.Core/HapticSeat.Core.csproj" />
     <Project Path="src/HapticSeat.Cli/HapticSeat.Cli.csproj" />
     <Project Path="src/HapticSeat.App/HapticSeat.App.csproj" />

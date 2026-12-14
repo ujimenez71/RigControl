@@ -8,7 +8,7 @@ Software propio de control del rig de simulación, inspirado en Hangar Control d
 - `src/RigControl.Core/`: biblioteca con todo lo que no es interfaz: dispositivos (`DeviceScanner`,
   `DeviceCatalog`, `DeviceMonitor`), `BravoLights`, y `Bindings/` (motor, perfiles, salidas teclado
   y SimConnect), `Hangar/` (secuencias, prioridad, ventanas), `Mods/` (biblioteca de mods con uniones),
-  `Snapshots/` (instantáneas de configuración en .zip), `Ai/` (generar perfiles con Claude), `Sheets/` (hoja de mandos) y `Graphics/` (perfiles gráficos de DCS y MSFS para VR).
+  `Snapshots/` (instantáneas de configuración en .zip), `Ai/` (generar perfiles con Claude), `Sheets/` (hoja de mandos), `Voice/` (órdenes de voz con VoiceAttack) y `Graphics/` (perfiles gráficos de DCS y MSFS para VR).
   Copia `SimConnect.dll` del SDK a la salida de quien la referencia.
 - `src/RigProbe/`: consola de sondeo y pruebas (`Program.cs`, `ConsoleInput.cs`).
   `dotnet run --project src/RigProbe -- <comando>`; exe en `src/RigProbe/bin/Debug/net10.0/RigProbe.exe`.
@@ -18,6 +18,7 @@ Software propio de control del rig de simulación, inspirado en Hangar Control d
   (`dotnet run --project tests/RigControl.Tests`; `--hardware` añade la prueba que escribe en el
   Bravo real). Ejes, acciones, repetición, luces, DCS-BIOS (con un DCS falso por UDP local) y Hangar.
   Pasarlas antes de cada commit que toque Core.
+- `src/RigControl.VoiceAttack/`: complemento para VoiceAttack 1.x (net48, sin referencias a Core); Core lo lleva incrustado y lo instala.
 - `src/HapticSeat.*` y `tests/HapticSeat.Tests`: programa aparte para el cojín HF8 Pro (documentación
   en `docs/HapticSeat.md`, léela antes de tocarlo). Sin dependencias con RigControl y en su propio
   proceso a propósito: un fallo nativo en RigControl no debe dejar los motores encendidos. Pasar
@@ -96,7 +97,7 @@ comprobar un perfil o saber qué control es cada interruptor; con `run` a la vez
 `mods` (estado de cada biblioteca), `mods <conjunto> [--dry]`, `mods importar <biblioteca> [--dry]`,
 `instantaneas` (grupos e instantáneas numeradas), `instantaneas crear <grupo|todo> [nombre]`,
 `instantaneas comparar <grupo> <n>`, `instantaneas restaurar <grupo> <n>` (pide confirmación),
-`ia` (generar perfiles con Claude, ver "Generar perfiles con IA"), `hoja <perfil> [--pdf]` (hoja de mandos, ver abajo), `graficos` / `graficos actual dcs|msfs|il2 [--monitor]` / `graficos guardar dcs|msfs|il2 <nombre> [--monitor]` / `graficos comparar|aplicar <nombre> [--dry]` (perfiles gráficos, ver abajo), `graficos vuelos` (sesiones del visor según Pimax).
+`voz` (estado de VoiceAttack y frases) / `voz instalar` / `voz escuchar [s]` (lo que llega de VoiceAttack, sin ejecutar nada), `ia` (generar perfiles con Claude, ver "Generar perfiles con IA"), `hoja <perfil> [--pdf]` (hoja de mandos, ver abajo), `graficos` / `graficos actual dcs|msfs|il2 [--monitor]` / `graficos guardar dcs|msfs|il2 <nombre> [--monitor]` / `graficos comparar|aplicar <nombre> [--dry]` (perfiles gráficos, ver abajo), `graficos vuelos` (sesiones del visor según Pimax).
 - Fase 5, App Hangar (08/11/2026; escenarios con host falso + ping real, pantalla comprobada fuera de
   pantalla; ✅ verificado por el usuario con los programas reales: ningún paso en rojo, MSFS arranca,
   HapticSeat aparece en la bandeja y SimAppPro abre sin aviso de UAC): `Core/Hangar/`
@@ -591,7 +592,7 @@ Controles asignados en el propio DCS en la hoja (07/12/2026, escenarios en `Shee
 `Config\Input\<avión>[_PLT|_CPG|_AI_Menu]\joystick\<mando> {guid}.diff.lua` (solo lectura; mando = ProductName del catálogo, el archivo más
 nuevo). Salen en azul con «DCS» + asiento (Piloto / Artillero (CPG) / Menú de George) y el nombre inglés de DCS; los mandos que solo se usan
 en DCS van detrás («solo en DCS»); ⚠ si RigControl usa la misma entrada. Los .diff.lua solo guardan CAMBIOS sobre lo de serie: lo que
-DCS trae asignado no sale (p. ej. los ejes del cíclico del Moza). Solo en la hoja, no en la pantalla Perfiles. Hoja abierta que se actualiza sola (07/12, escenarios + recarga vista en Edge sin ventana):
+DCS trae asignado no sale (p. ej. los ejes del cíclico del Moza). Solo en la hoja, no en la pantalla Perfiles. Hoja abierta que se actualiza sola (✅ verificado por el usuario con DCS el 07/12/2026):
 `SheetWatcher` (desde el botón «Hoja de mandos», mientras la app siga abierta) la rehace al cambiar el perfil, Config\Input, fotos o devices.json; la
 página mira cada 2 s `<perfil>.version.js` (por <script>: en file:// no vale fetch) y se recarga si cambia. El PDF se hace en cada clic.
  Botones de los MFD WinWing en
@@ -737,6 +738,40 @@ GPU 98 %. VectorXR también entra en MSFS: Turbo sí, quad views NO (solo D3D11;
 de que Turbo puede impedir la reproyección del runtime (Smart Smoothing): para MSFS a 45 con SS, quitar Turbo (sin probar). ✅ El usuario lo vio fluido: MSFS se queda así, con Pimax y VectorXR igual que en DCS (sin SS ni bloqueo).
 Siguiente: probarlo de verdad; luego `graficos optimizar` (varias configuraciones en un solo arranque con los "trials" del script) y
 medir en vuelos reales (y MSFS por SimConnect).
+
+Voz con VoiceAttack (14/12/2026; escenarios en `VoiceTests` con tubería real e instalación en carpeta temporal; complemento probado dentro de
+.NET Framework con un VoiceAttack falso contra RigProbe; pantallas comprobadas fuera de pantalla; SIN probar aún con VoiceAttack de verdad:
+falta instalar, ver que importa los perfiles y volar). Decisiones del usuario: las frases van en los perfiles de RigControl, y VAICOM ya no lo usa
+(se ignora, sin desinstalar nada). `"voice"` en el perfil: `{"say": "tren arriba; [sube;recoge] el tren", "action": "K:GEAR_UP", "reply": "Tren
+arriba", "when": ..., "desc": ...}`; sintaxis de frases de VoiceAttack (`VoicePhrases`: `;` alternativas, `[a;b]`, `[a;]` opcional, `[1..9]`;
+sin `{}` ni `*`; máx. 1000). Acción como en un binding (toque) y/o respuesta hablada con los valores del ICP. La misma "say" con otra condición
+= alternar; dos órdenes que comparten una frase = error. Si la acción no sale, contesta «No se ha podido enviar» en vez de confirmar. Acción
+`voz:escuchar` = botón para hablar (hold; con otro gesto alterna; con uno en hold, empieza sin escuchar).
+Cómo va: `VapFile` genera un perfil de VoiceAttack por perfil con voz («RigControl - <nombre>», confianza mínima 60 %) cuyas órdenes solo llaman al
+complemento con la clave de la frase; el complemento la pasa por la tubería `\\.\pipe\RigControl.Voz` (RigControl = servidor, porque
+VoiceAttack suele ir elevado; solo el mismo usuario) y decide `BindingEngine.Say`. Por eso cambiar acciones, condiciones o respuestas NO
+obliga a reinstalar; cambiar frases o el nombre del perfil SÍ (huella en AuthorTag1: avisa si está anticuado). Al cambiar de perfil RigControl
+pide a VoiceAttack el suyo. El complemento solo entiende cambiar de perfil, hablar (voz española de Windows), escuchar y registro.
+Instalar (`VoiceAttackInstall`): copia la DLL a `C:\Program Files\VoiceAttack\Apps\RigControl` y `RigControl.vax` a `Apps\Import`
+(VoiceAttack lo importa AL ARRANCAR), relanzándose elevado con `--instalar-voz` (app y RigProbe); también deja los .vap en
+`%APPDATA%\RigControl\voz`. No cierra VoiceAttack ni toca sus opciones. VoiceAttack 1.16 (los complementos de la 2 son otros), opción
+«Run as administrator» activa: puede pedir UAC al abrirlo desde el Hangar (no hace falta para RigControl).
+App: pantalla Voz (estado, instalar, añadir el paso a los hangares antes del simulador), pestaña «Voz» en el editor y en Perfiles, tarjeta en
+Ejecución (conexión, última frase, avisos); también en la hoja de mandos y en la generación con IA. En IL-2 la voz solo puede enviar `key:`.
+
+Listas de acciones (14/12/2026, petición del usuario; escenarios en `VoiceTests`, editor comprobado fuera de pantalla; SIN probar con un
+simulador): `"actions": ["D:BATT 1", "espera:500", "D:APU 1"]` en lugar de `"action"`, en botones (todos los gestos menos hold) y en voz, sin
+límite de acciones. Entre dos acciones siempre 100 ms (`MacroStep.GapMs`: un toque dura 50 y dos teclas seguidas se mezclarían); `espera:ms`
+(1..30000) añade más. Las ejecuta `ActionDispatcher` desde Tick (hasta 8 listas a la vez): si un paso falla sigue con los demás y avisa; repetirla
+a medias no la reinicia; cambiar o recargar el perfil la corta. En voz contesta al TERMINAR («ha fallado 1 acción de 5» si algo no salió; a
+medias, «Ya está en marcha»). Las condiciones se miran solo al empezar. Editor: lista con ↑ ↓ ✕, «＋ Otra acción» y «＋ Espera»
+(`ActionListViewModel`, común a botones y voz); el panel edita la elegida. `CompiledProfile.AllActions()` = todo lo que hay que registrar
+en SimConnect (antes solo los botones: un K:/L:/A: que solo estuviera en la voz no se habría enviado).
+
+PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
+colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;
+3) A: de MSFS; 4) perfil de jet + marcadores del acelerador y los pedales (falta saber el avión). Por comprobar en el rig: freno y JETT
+del PTO 2 solo con DCS, y hacia dónde se encienden los marcadores de los hats del Moza.
 
 Otros pendientes (02/11/2026): (el Bravo NO se usará con DCS, decisión del usuario del 04/11/2026:
 no hace falta probar luces `D:` en él; la función sigue disponible); probar las A: con MSFS; perfil de jet (el usuario NO tiene el F-15E aunque su carpeta está en `Mods\aircraft`). (✅ El Yoke y el Bravo vuelven a detectarse: `list` y `catalog`

@@ -415,6 +415,33 @@ public sealed class HangarViewModel : ObservableObject, IDisposable
         MarkDirty();
     }
 
+    /// <summary>
+    /// Añade VoiceAttack a los hangares que no lo tienen, justo antes del simulador (el paso que se trae al frente;
+    /// si no hay, al final). Devuelve lo que ha hecho, para enseñarlo.
+    /// </summary>
+    public string AddVoiceAttack(string exe)
+    {
+        ReloadIfChangedOnDisk();
+        if (!CanEdit) return _isBusy ? "Hay un hangar abriéndose: espera a que termine." : Message;
+        var added = new List<string>();
+        foreach (var hangar in Hangars)
+            if (AddVoiceAttack(hangar, exe, MarkDirty)) added.Add(hangar.Name);
+        if (Hangars.Count == 0) return "No hay ningún hangar.";
+        if (added.Count == 0) return "Todos los hangares tienen ya VoiceAttack.";
+        Save();
+        return $"VoiceAttack añadido a: {string.Join(", ", added)}.";
+    }
+
+    internal static bool AddVoiceAttack(HangarItem hangar, string exe, Action changed)
+    {
+        if (hangar.Steps.Any(s => s.Process.Equals("VoiceAttack", StringComparison.OrdinalIgnoreCase)
+                                  || s.Target.EndsWith("VoiceAttack.exe", StringComparison.OrdinalIgnoreCase))) return false;
+        var step = new HangarStepItem(new HangarStep { Name = "VoiceAttack", Target = exe, Process = "VoiceAttack", WaitSeconds = 2 }, changed);
+        var sim = hangar.Steps.FirstOrDefault(s => s.Focus);
+        hangar.Steps.Insert(sim is null ? hangar.Steps.Count : hangar.Steps.IndexOf(sim), step);
+        return true;
+    }
+
     public void RemoveStep()
     {
         if (SelectedHangar is null || SelectedStep is null) return;

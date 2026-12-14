@@ -39,6 +39,20 @@ public static class AxisZone
         (lo == 0 ? 0 : lo + hysteresis) <= (hi == Max ? Max : hi - hysteresis);
 }
 
+/// <summary>Un paso de una lista de acciones: lo que se envía y cuánto se espera después (pausa mínima incluida).</summary>
+public sealed record MacroStep(ActionSpec Output, string Action, int WaitMs)
+{
+    /// <summary>
+    /// Pausa mínima entre dos pasos. Un toque dura 50 ms: sin ella, "key:CTRL+A" y "key:B" seguidas saldrían
+    /// mezcladas, y dos toques al mismo pulsador se verían como uno.
+    /// </summary>
+    public const int GapMs = 100;
+
+    /// <summary>"espera:500" entre dos acciones.</summary>
+    public const string WaitPrefix = "espera:";
+    public const int MaxWaitMs = 30000;
+}
+
 public sealed class Binding
 {
     /// <summary>Posición en el JSON, base 1, para los mensajes.</summary>
@@ -58,6 +72,9 @@ public sealed class Binding
 
     /// <summary>La acción ya interpretada: qué se envía (SimConnect, teclado) o si solo se imprime.</summary>
     public required ActionSpec Output { get; init; }
+
+    /// <summary>Lista de acciones en orden (Output.Kind = Macro); vacía si es una sola.</summary>
+    public MacroStep[] Steps { get; init; } = [];
 
     /// <summary>En un hold con acción de simulador: reenvío cada tantos ms mientras se mantiene (0 = no).</summary>
     public int RepeatMs { get; init; }
@@ -93,6 +110,9 @@ public sealed class CompiledProfile
     /// <summary>Líneas de la pantalla del ICP ("icp"); vacío = no se toca.</summary>
     public IcpLine[] Icp { get; init; } = [];
 
+    /// <summary>Órdenes de voz ("voice"), en el orden del JSON.</summary>
+    public Voice.VoiceCommand[] Voice { get; init; } = [];
+
     /// <summary>Variables del simulador que hay que vigilar para las luces (el índice es el de LightCondition.Var).</summary>
     public SimVarSpec[] WatchedVars { get; init; } = [];
 
@@ -115,4 +135,8 @@ public sealed class CompiledProfile
     public required string[] InputNames { get; init; }
 
     public required Binding[] Bindings { get; init; }
+
+    /// <summary>Todo lo que el perfil puede enviar: botones, voz y cada paso de las listas. Para registrarlo en el simulador.</summary>
+    public IEnumerable<ActionSpec> AllActions() =>
+        Bindings.Concat(Voice.Select(v => v.Binding)).SelectMany(b => b.Steps.Length > 0 ? b.Steps.Select(s => s.Output) : [b.Output]);
 }

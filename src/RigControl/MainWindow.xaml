@@ -135,6 +135,7 @@
                     <ListBoxItem Content="MODS" Tag="&#xEA86;" />
                     <ListBoxItem Content="INSTANTÁNEAS" Tag="&#xE722;" />
                     <ListBoxItem Content="GRÁFICOS" Tag="&#xE7F4;" />
+                    <ListBoxItem Content="VOZ" Tag="&#xE720;" />
                 </ListBox>
             </DockPanel>
         </Border>
@@ -215,6 +216,7 @@
                 <views:ModsView x:Name="ModsPage" Visibility="Collapsed" />
                 <views:SnapshotsView x:Name="SnapshotsPage" Visibility="Collapsed" />
                 <views:GraphicsView x:Name="GraphicsPage" Visibility="Collapsed" />
+                <views:VoiceView x:Name="VoicePage" Visibility="Collapsed" />
             </Grid>
         </Grid>
     </Grid>

@@ -146,6 +146,10 @@ public static class ActionDescriber
         "FUEL SELECTED QUANTITY PERCENT, percent", "WATER RUDDER HANDLE POSITION, percent", "CANOPY OPEN, percent",
     ];
 
+    /// <summary>La acción de un binding; si es una lista, cada paso con su descripción.</summary>
+    public static string Describe(Binding b, IReadOnlyList<DcsControl>? dcsControls = null) =>
+        b.Steps.Length == 0 ? Describe(b.Action, dcsControls) : string.Join("  →  ", b.Steps.Select(s => Describe(s.Action, dcsControls)));
+
     public static string Describe(string action, IReadOnlyList<DcsControl>? dcsControls = null)
     {
         var text = action.Trim();
@@ -176,6 +180,10 @@ public static class ActionDescriber
                 var unit = comma < 0 ? "" : " " + left[(comma + 1)..].Trim();
                 return eq < 0 ? $"Variable {name}" : $"Variable {name} = {body[(eq + 1)..].Trim()}{unit}";
             }
+            case "ESPERA":
+                return $"Esperar {text[(colon + 1)..].Trim()} ms";
+            case "VOZ":
+                return "Hablar a VoiceAttack (escuchar)";
             case "KEY":
                 return $"Tecla {text[(colon + 1)..].Trim()}";
             case "D":

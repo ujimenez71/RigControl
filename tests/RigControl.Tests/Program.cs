@@ -21,6 +21,7 @@ internal static class Program
                      ("Ejes", AxisTests.Run),
                      ("Acciones", ActionTests.Run),
                      ("Repetición", RepeatTests.Run),
+                     ("Voz (VoiceAttack)", VoiceTests.Run),
                      ("Luces", LightTests.Run),
                      ("Pantalla del ICP", IcpTests.Run),
                      ("DCS-BIOS", DcsTests.Run),

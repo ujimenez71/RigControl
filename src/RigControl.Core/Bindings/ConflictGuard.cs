@@ -54,6 +54,7 @@ public static class ConflictGuard
         var triggers = profile.Bindings.SelectMany(b => b.Inputs).ToHashSet();
         var modifiers = new HashSet<int>();
         foreach (var b in profile.Bindings) b.When?.CollectInputs(modifiers);
+        foreach (var v in profile.Voice) v.Binding.When?.CollectInputs(modifiers);
         foreach (var slot in modifiers.Where(triggers.Contains).Order())
             findings.Add(new(Severity.Warning,
                 $"{profile.InputNames[slot]}: se usa en condiciones y también tiene bindings propios. Normal en un interruptor; " +

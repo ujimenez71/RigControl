@@ -1,3 +1,4 @@
+using RigControl.Core.Voice;
 using RigControl.Core.WinWing;
 
 namespace RigControl.Core.Bindings;
@@ -120,6 +121,7 @@ public sealed class ProfileCompiler
         }
 
         var icp = CompileIcp(sim);
+        var voice = CompileVoice(sim);
         CheckVarsMatchSim(sim);
 
         return new CompiledProfile
@@ -131,6 +133,7 @@ public sealed class ProfileCompiler
             Aircraft = [.. _file.Aircraft.Select(a => a.Trim().Replace('/', '\\').ToLowerInvariant())],
             Lights = lights,
             Icp = icp,
+            Voice = voice,
             WatchedVars = [.. _vars],
             DeviceAliases = [.. _aliases],
             DeviceKeys = [.. _keys],
@@ -145,16 +148,8 @@ public sealed class ProfileCompiler
         var where = $"binding #{number}";
         var errorsBefore = _errors.Count;
 
-        ActionSpec? output = null;
-        if (string.IsNullOrWhiteSpace(f.Action))
-        {
-            _errors.Add($"{where}: falta \"action\".");
-        }
-        else
-        {
-            output = ActionSpec.Parse(f.Action, out var actionError);
-            if (actionError is not null) _errors.Add($"{where}: {actionError}");
-        }
+        if (string.IsNullOrWhiteSpace(f.Action) && f.Actions is null) _errors.Add($"{where}: falta \"action\" (o \"actions\").");
+        var (output, steps, actionText) = CompileAction(f.Action, f.Actions, where);
 
         Gesture gesture;
         int[] inputs;
@@ -186,6 +181,9 @@ public sealed class ProfileCompiler
             trigger = $"{f.Input} {gesture.ToString().ToLowerInvariant()}";
         }
 
+        if (f.Actions is not null && gesture == Gesture.Hold)
+            _errors.Add($"{where}: con \"actions\" no vale \"hold\" (al soltar no habría nada que deshacer); usa \"press\".");
+
         if (f.RepeatMs is { } repeat)
         {
             if (gesture != Gesture.Hold)
@@ -202,9 +200,44 @@ public sealed class ProfileCompiler
         return new Binding
         {
             Number = number, Gesture = gesture, Inputs = inputs, When = when,
-            Action = f.Action, Output = output!, Trigger = trigger, RepeatMs = f.RepeatMs ?? 0,
+            Action = actionText, Output = output!, Steps = steps, Trigger = trigger, RepeatMs = f.RepeatMs ?? 0,
             Description = string.IsNullOrWhiteSpace(f.Desc) ? null : f.Desc.Trim(),
         };
+    }
+
+    /// <summary>"action" (una) o "actions" (lista en orden, con "espera:ms" en medio) -> lo que se envía y su texto.</summary>
+    private (ActionSpec? Output, MacroStep[] Steps, string Text) CompileAction(string? action, List<string>? actions, string where)
+    {
+        if (actions is null)
+        {
+            if (string.IsNullOrWhiteSpace(action)) return (null, [], "");
+            var single = ActionSpec.Parse(action, out var error);
+            if (error is not null) _errors.Add($"{where}: {error}");
+            return (single, [], action);
+        }
+
+        if (!string.IsNullOrWhiteSpace(action)) _errors.Add($"{where}: pon \"action\" o \"actions\", no las dos.");
+        var steps = new List<MacroStep>();
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var text = (actions[i] ?? "").Trim();
+            var at = $"{where}: acción {i + 1} de la lista";
+            if (text.Length == 0) { _errors.Add($"{at}: está vacía."); continue; }
+            if (text.StartsWith(MacroStep.WaitPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!int.TryParse(text[MacroStep.WaitPrefix.Length..], out var ms) || ms is < 1 or > MacroStep.MaxWaitMs)
+                    _errors.Add($"{at}: se espera \"espera:500\" (milisegundos, de 1 a {MacroStep.MaxWaitMs}).");
+                else if (steps.Count == 0) _errors.Add($"{at}: la lista no puede empezar por una espera.");
+                else steps[^1] = steps[^1] with { WaitMs = steps[^1].WaitMs + ms };
+                continue;
+            }
+            var spec = ActionSpec.Parse(text, out var stepError);
+            if (stepError is not null) _errors.Add($"{at}: {stepError}");
+            else if (spec!.Kind == ActionKind.Listen) _errors.Add($"{at}: \"{text}\" no vale dentro de una lista.");
+            else steps.Add(new MacroStep(spec, text, MacroStep.GapMs));
+        }
+        if (actions.Count == 0) _errors.Add($"{where}: \"actions\" está vacía.");
+        return (new ActionSpec { Kind = ActionKind.Macro }, [.. steps], string.Join("  →  ", actions.Select(a => a?.Trim())));
     }
 
     // ---------------------------------------------------------------- luces
@@ -311,6 +344,60 @@ public sealed class ProfileCompiler
             lines.Add(line!);
         }
         return [.. lines];
+    }
+
+    /// <summary>"voice": frase -> acción y/o respuesta. Dos órdenes no pueden compartir frase salvo que sea la misma con otra condición.</summary>
+    private VoiceCommand[] CompileVoice(SimKind sim)
+    {
+        var commands = new List<VoiceCommand>();
+        for (var i = 0; i < _file.Voice.Count; i++)
+        {
+            var f = _file.Voice[i];
+            var where = $"voz #{i + 1}";
+            var errorsBefore = _errors.Count;
+
+            if (!VoicePhrases.TryExpand(f.Say ?? "", out var phrases, out var sayError)) _errors.Add($"{where}: {sayError}");
+
+            var hasAction = !string.IsNullOrWhiteSpace(f.Action) || f.Actions is not null;
+            var hasReply = !string.IsNullOrWhiteSpace(f.Reply);
+            var (output, steps, actionText) = hasAction ? CompileAction(f.Action, f.Actions, where)
+                : (new ActionSpec { Kind = ActionKind.Print }, [], "(contestar)");
+            if (!hasAction && !hasReply) _errors.Add($"{where}: falta \"action\" (o \"reply\", si solo tiene que contestar).");
+
+            IcpLine? reply = null;
+            if (hasReply)
+            {
+                if (!IcpTemplate.TryParse(f.Reply!.Trim(), VarIndex, out reply, out var replyError)) _errors.Add($"{where}: respuesta {replyError}");
+                else if (sim is SimKind.Msfs or SimKind.Il2 && reply!.Fields.FirstOrDefault(x => x.Kind == IcpFieldKind.Dcs) is { } d)
+                    _errors.Add($"{where}: D:{d.Text} es un control de DCS-BIOS y el perfil es de {AutoProfileSource.SimLabel(sim)}.");
+            }
+
+            var when = f.When is null ? null : CompileCondition(f.When, where);
+            if (_errors.Count > errorsBefore) continue;
+
+            var key = VoicePhrases.Normalize(f.Say!);
+            foreach (var other in commands)
+            {
+                if (other.Key == key)
+                {
+                    if ((other.Binding.When?.Canonical ?? "") == (when?.Canonical ?? ""))
+                        _errors.Add($"{where}: la frase \"{key}\" ya está en la #{other.Number} con la misma condición.");
+                }
+                else if (other.Phrases.Intersect(phrases).FirstOrDefault() is { } shared)
+                    _errors.Add($"{where}: \"{shared}\" también dispara la #{other.Number}; VoiceAttack solo haría caso a una.");
+            }
+            commands.Add(new VoiceCommand
+            {
+                Number = i + 1, Key = key, Phrases = phrases, HasAction = hasAction, Reply = reply,
+                Binding = new Binding
+                {
+                    Number = i + 1, Gesture = Gesture.Press, Inputs = [], When = when, Output = output!, Steps = steps,
+                    Action = actionText, Trigger = $"voz «{phrases[0]}»",
+                    Description = string.IsNullOrWhiteSpace(f.Desc) ? null : f.Desc.Trim(),
+                },
+            });
+        }
+        return [.. commands];
     }
 
     private static bool TryParseGesture(string? text, out Gesture gesture)

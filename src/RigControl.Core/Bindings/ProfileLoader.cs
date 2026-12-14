@@ -57,6 +57,8 @@ public static class ProfileLoader
                 Log.Info($"  luz {r.Name,-15} <- {r.Text}");
             for (var i = 0; i < profile.Icp.Length; i++)
                 Log.Info($"  icp {i + 1}         <- {profile.Icp[i].Source}");
+            foreach (var v in profile.Voice)
+                Log.Info($"  voz «{v.Key}» -> {v.Binding.Action}{(v.Reply is null ? "" : $"  · contesta \"{v.Reply.Source}\"")}");
         }
 
         var findings = ConflictGuard.Check(profile);

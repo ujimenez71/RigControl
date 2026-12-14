@@ -186,7 +186,24 @@ public static partial class IcpTemplate
         }
     }
 
-    private static string Value(IcpField f, in IcpContext ctx)
+    /// <summary>
+    /// La plantilla como texto seguido, para decirla en voz alta (la coma decimal, según el idioma). Null si falta
+    /// algún valor del simulador: media frase sin la cifra confunde más que ayuda.
+    /// </summary>
+    public static string? RenderText(IcpLine line, in IcpContext ctx, CultureInfo culture)
+    {
+        var sb = new StringBuilder();
+        foreach (var f in line.Fields)
+        {
+            var s = Value(f, ctx, culture).Trim('\0');
+            if (f.Kind is IcpFieldKind.Var or IcpFieldKind.Dcs && s.Trim().Length == 0) return null;
+            if (f.From > 0) s = f.From > s.Length ? "" : s.Substring(f.From - 1, Math.Min(s.Length, f.To) - f.From + 1);
+            sb.Append(s);
+        }
+        return string.Join(' ', sb.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string Value(IcpField f, in IcpContext ctx, CultureInfo? culture = null)
     {
         switch (f.Kind)
         {
@@ -195,15 +212,15 @@ public static partial class IcpTemplate
             case IcpFieldKind.Aircraft: return ctx.Aircraft;
             case IcpFieldKind.Time: return ctx.Now.ToString(f.Format, CultureInfo.InvariantCulture);
             case IcpFieldKind.Var:
-                return (uint)f.Var < (uint)ctx.Values.Length ? Number(ctx.Values[f.Var], f.Format) : "";
+                return (uint)f.Var < (uint)ctx.Values.Length ? Number(ctx.Values[f.Var], f.Format, culture) : "";
             case IcpFieldKind.Dcs:
                 if (ctx.Dcs is null || !ctx.Dcs(f.Text, out var text, out var number)) return "";
-                return text ?? Number(number, f.Format);
+                return text ?? Number(number, f.Format, culture);
             default: return "";
         }
     }
 
-    private static string Number(double v, string? format) =>
+    private static string Number(double v, string? format, CultureInfo? culture) =>
         double.IsNaN(v) ? ""
-        : v.ToString(format ?? (Math.Abs(v - Math.Round(v)) < 1e-9 ? "0" : "0.##"), CultureInfo.InvariantCulture);
+        : v.ToString(format ?? (Math.Abs(v - Math.Round(v)) < 1e-9 ? "0" : "0.##"), culture ?? CultureInfo.InvariantCulture);
 }

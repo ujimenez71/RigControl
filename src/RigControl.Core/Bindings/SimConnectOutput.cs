@@ -211,9 +211,8 @@ public sealed class SimConnectOutput : ISimOutput, IDisposable
     private void RegisterProfile()
     {
         WatchProfileVars();
-        foreach (var b in _profile!.Bindings)
+        foreach (var a in _profile!.AllActions())
         {
-            var a = b.Output;
             if (a.Kind is ActionKind.SimEvent or ActionKind.LVar or ActionKind.AVar && _rejected.Contains(Label(a))) continue;
 
             if (a.Kind == ActionKind.SimEvent && !_eventIds.ContainsKey(a.Name))
@@ -287,9 +286,9 @@ public sealed class SimConnectOutput : ISimOutput, IDisposable
     private void CheckInputEvents()
     {
         if (_profile is null || _inputEvents.Count == 0) return;
-        var missing = _profile.Bindings
-            .Where(b => b.Output.Kind == ActionKind.InputEvent && !_inputEvents.ContainsKey(b.Output.Name))
-            .Select(b => $"B:{b.Output.Name}").Distinct().ToList();
+        var missing = _profile.AllActions()
+            .Where(a => a.Kind == ActionKind.InputEvent && !_inputEvents.ContainsKey(a.Name))
+            .Select(a => $"B:{a.Name}").Distinct().ToList();
         if (missing.Count > 0)
             Log.Warning($"SimConnect: este avión no tiene {string.Join(", ", missing)} (ver \"sim eventos\").");
     }

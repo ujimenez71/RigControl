@@ -9,6 +9,9 @@ public sealed record BindingReport(int Number, string Trigger, string Gesture, s
                                    string Description, bool CustomDescription, string Kind, int RepeatMs,
                                    string InputText = "", string GestureText = "", string KindHelp = "");
 
+/// <summary>Una orden de voz: frases, condición, acción ("" si solo contesta), descripción y respuesta.</summary>
+public sealed record VoiceReport(int Number, string Say, int Phrases, string Condition, string Action, string Description, string Reply);
+
 /// <summary>Una regla de luz del Bravo.</summary>
 public sealed record LightReport(string Light, string Rule);
 
@@ -32,6 +35,7 @@ public sealed class ProfileReport
     public List<DeviceReport> Devices { get; } = [];
     public List<BindingReport> Bindings { get; } = [];
     public List<LightReport> Lights { get; } = [];
+    public List<VoiceReport> Voice { get; } = [];
 
     /// <summary>Se puede usar: compila y no tiene duplicados (lo mismo que acepta "run").</summary>
     public bool Ok => Errors.Count == 0 && !Findings.Any(f => f.Severity == Severity.Error);
@@ -107,11 +111,15 @@ public static class ProfileInspector
         foreach (var b in profile.Bindings)
             report.Bindings.Add(new BindingReport(b.Number, b.Trigger, b.Gesture.ToString().ToLowerInvariant(),
                 b.When is null ? "" : Labelled(b.When.Describe()), b.Action,
-                b.Description ?? ActionDescriber.Describe(b.Action, dcsControls), b.Description is not null,
+                b.Description ?? ActionDescriber.Describe(b, dcsControls), b.Description is not null,
                 KindName(b.Output.Kind), b.RepeatMs,
                 string.Join("  >  ", b.Inputs.Select(i => labels[i])), GestureName(b.Gesture), KindHelp(b.Output.Kind)));
         foreach (var r in profile.Lights)
             report.Lights.Add(new LightReport(r.Name, r.Text));
+        foreach (var v in profile.Voice)
+            report.Voice.Add(new VoiceReport(v.Number, v.Key, v.Phrases.Length, v.Binding.When is null ? "" : Labelled(v.Binding.When.Describe()),
+                v.HasAction ? v.Binding.Action : "",
+                v.Binding.Description ?? (v.HasAction ? ActionDescriber.Describe(v.Binding, dcsControls) : "Solo contesta"), v.Reply?.Source ?? ""));
         return report;
     }
 
@@ -143,6 +151,8 @@ public static class ProfileInspector
         ActionKind.AVar => "MSFS (variable de simulación)",
         ActionKind.Key => "Teclado",
         ActionKind.DcsBios => "DCS (cabina)",
+        ActionKind.Listen => "VoiceAttack",
+        ActionKind.Macro => "Varias acciones",
         _ => "Nada (solo registro)",
     };
 
@@ -155,6 +165,8 @@ public static class ProfileInspector
         ActionKind.AVar => "A: variable de simulación de MSFS (solo las que el SDK marca como modificables).",
         ActionKind.Key => "key: simula una tecla en la ventana que tiene el foco.",
         ActionKind.DcsBios => "D: control de la cabina de DCS a través de DCS-BIOS.",
+        ActionKind.Listen => "voz:escuchar: VoiceAttack escucha mientras mantienes el botón (o alterna, con los demás gestos).",
+        ActionKind.Macro => "Una lista de acciones que se envían en orden, con pausas entre ellas.",
         _ => "Sin prefijo: no se envía nada, solo aparece en el registro.",
     };
 }

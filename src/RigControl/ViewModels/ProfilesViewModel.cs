@@ -168,6 +168,7 @@ public sealed class ProfilesViewModel : ObservableObject, IDisposable
             Raise(nameof(FindingsHeader));
             Raise(nameof(BindingsHeader));
             Raise(nameof(LightsHeader));
+            Raise(nameof(VoiceHeader));
             Raise(nameof(DevicesHeader));
             Raise(nameof(HasNotes));
         }
@@ -221,6 +222,7 @@ public sealed class ProfilesViewModel : ObservableObject, IDisposable
 
     public string BindingsHeader => $"Bindings ({_selected?.Bindings.Count ?? 0})";
     public string LightsHeader => $"Luces ({_selected?.Lights.Count ?? 0})";
+    public string VoiceHeader => $"Voz ({_selected?.Voice.Count ?? 0})";
     public string DevicesHeader => $"Dispositivos ({_selected?.Devices.Count ?? 0})";
     public string FindingsHeader => _selected is null ? "Conflict Guard"
         : $"Conflict Guard ({_selected.Findings.Count})";

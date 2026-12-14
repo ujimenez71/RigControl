@@ -1,3 +1,4 @@
+using RigControl.Core.Voice;
 using Vortice.DirectInput;
 
 namespace RigControl.Core.Bindings;
@@ -78,7 +79,8 @@ public sealed class RunSession : IDisposable
 
         using var di = DInput.DirectInput8Create();
         using var keyboard = new KeyboardOutput();
-        using var dispatcher = new ActionDispatcher(keyboard, _sim, _dryRun, _dcs, _il2);
+        using var voice = new VoiceOutput(new VoiceLink());
+        using var dispatcher = new ActionDispatcher(keyboard, _sim, _dryRun, _dcs, _il2, voice);
         // Las luces son realimentación local (no envían nada al simulador): funcionan también en simulación.
         using var lights = new BravoLightsOutput();
         using var winwing = new WinWingLightsOutput();
@@ -86,9 +88,15 @@ public sealed class RunSession : IDisposable
         _lights = lights;
         _winwing = winwing;
         _icp = icp;
-        try { BindingRunner.Run(di, _source, new TrackingSink(this, dispatcher, lights, winwing, icp), stop, _window); }
-        finally { _lights = null; _winwing = null; _icp = null; }
+        _voice = voice;
+        try { BindingRunner.Run(di, _source, new TrackingSink(this, dispatcher, lights, winwing, icp, voice), stop, _window); }
+        finally { _lights = null; _winwing = null; _icp = null; _voice = null; }
     }
+
+    private volatile VoiceOutput? _voice;
+
+    /// <summary>La voz de esta ejecución (conexión con VoiceAttack, última frase, avisos); null si no está en marcha.</summary>
+    public VoiceOutput? Voice => _voice;
 
     private volatile IcpTextOutput? _icp;
 
@@ -165,11 +173,22 @@ public sealed class RunSession : IDisposable
 
     /// <summary>Pasa todo al dispatcher, apunta qué perfil está activo y actualiza las luces (Bravo y WinWing).</summary>
     private sealed class TrackingSink(RunSession session, ActionDispatcher inner, BravoLightsOutput lights,
-                                       WinWingLightsOutput winwing, IcpTextOutput icp) : IActionSink
+                                       WinWingLightsOutput winwing, IcpTextOutput icp, VoiceOutput voice) : IActionSink
     {
         public void OnAction(Binding binding, ActionPhase phase, long timeMs) => inner.OnAction(binding, phase, timeMs);
 
         public double[] Values => inner.Values; // para las condiciones "state"
+
+        public string? NextPhrase() => voice.Next();
+
+        public void OnVoice(VoiceCommand command, long timeMs)
+        {
+            inner.MacroFinished ??= (binding, failed) => voice.MacroFinished(binding, Context(), failed);
+            voice.Execute(command, inner, Context(), timeMs);
+        }
+
+        private IcpContext Context() =>
+            new(inner.Values, _readDcs, session._profile?.Name ?? "", session.AircraftLabel(), DateTime.Now);
 
         public void Tick(long timeMs)
         {
@@ -181,9 +200,7 @@ public sealed class RunSession : IDisposable
             if (timeMs >= _nextIcp)
             {
                 _nextIcp = timeMs + IcpTextOutput.RenderMs;
-                icp.Update(icp.Active
-                    ? new IcpContext(inner.Values, _readDcs, session._profile?.Name ?? "", session.AircraftLabel(), DateTime.Now)
-                    : new IcpContext([], null, "", "", default), timeMs);
+                icp.Update(icp.Active ? Context() : new IcpContext([], null, "", "", default), timeMs);
             }
         }
 
@@ -197,6 +214,7 @@ public sealed class RunSession : IDisposable
             lights.SetProfile(profile);
             winwing.SetProfile(profile);
             icp.SetProfile(profile);
+            voice.SetProfile(profile);
             _nextIcp = 0;
         }
     }

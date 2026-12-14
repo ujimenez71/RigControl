@@ -53,6 +53,27 @@ public partial class ProfileEditorView : UserControl
         if (Ctx<SequenceStepViewModel>(sender) is { } step) Vm.Selected?.RemoveStep(step);
     }
 
+    // ---- lista de acciones (botones y voz): el DataContext de los botones es la lista o una de sus filas
+
+    private void AddAction_Click(object sender, RoutedEventArgs e) => Ctx<ActionListViewModel>(sender)?.Add("");
+
+    private void AddWait_Click(object sender, RoutedEventArgs e) => Ctx<ActionListViewModel>(sender)?.Add("espera:500");
+
+    private void RemoveAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<ActionStepViewModel>(sender) is { } a) a.Owner.Remove(a);
+    }
+
+    private void ActionUp_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<ActionStepViewModel>(sender) is { } a) a.Owner.Move(a, -1);
+    }
+
+    private void ActionDown_Click(object sender, RoutedEventArgs e)
+    {
+        if (Ctx<ActionStepViewModel>(sender) is { } a) a.Owner.Move(a, 1);
+    }
+
     private void AddStep_Click(object sender, RoutedEventArgs e) => Vm.AddStepAndCapture();
 
     private void UseAircraft_Click(object sender, RoutedEventArgs e) => Vm.UseCurrentAircraft();
@@ -127,6 +148,35 @@ public partial class ProfileEditorView : UserControl
         }
         var line = Vm.IcpLines.FirstOrDefault(l => l.Text.Trim().Length == 0) ?? Vm.IcpLines[^1];
         line.Text += text;
+    }
+
+    // ---- voz
+
+    private void NewVoice_Click(object sender, RoutedEventArgs e)
+    {
+        Vm.NewVoice();
+        VoiceGrid.ScrollIntoView(Vm.SelectedVoice!);
+        VoiceSayBox.Focus();
+    }
+
+    private void DuplicateVoice_Click(object sender, RoutedEventArgs e) => Vm.DuplicateVoice();
+
+    private void DeleteVoice_Click(object sender, RoutedEventArgs e) => Vm.DeleteVoice();
+
+    private void VoiceSuggestion_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: string text }) Vm.PickVoiceSuggestion(text);
+    }
+
+    /// <summary>Inserta un valor del simulador donde está el cursor en la respuesta.</summary>
+    private void VoiceInsert_Click(object sender, RoutedEventArgs e)
+    {
+        var text = VoiceFieldBox.SelectedItem is IcpFieldOption o ? o.Text : VoiceFieldBox.Text.Split(" · ")[0].Trim();
+        if (text.Length == 0) return;
+        var at = VoiceReplyBox.SelectionStart;
+        VoiceReplyBox.SelectedText = text;
+        VoiceReplyBox.Focus();
+        VoiceReplyBox.CaretIndex = at + text.Length;
     }
 
     private void Suggestion_Click(object sender, MouseButtonEventArgs e)

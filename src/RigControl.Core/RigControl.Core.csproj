@@ -30,6 +30,14 @@
     <EmbeddedResource Include="Graphics\Bench\rigcontrol_bench.miz" LogicalName="RigControl.Bench.Mission" />
   </ItemGroup>
 
+  <!-- Complemento de VoiceAttack (.NET Framework): se compila antes y va dentro de Core, que lo instala. -->
+  <ItemGroup>
+    <ProjectReference Include="..\RigControl.VoiceAttack\RigControl.VoiceAttack.csproj" ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework;RuntimeIdentifier;SelfContained" />
+    <EmbeddedResource Include="..\RigControl.VoiceAttack\bin\$(Configuration)\net48\RigControl.VoiceAttack.dll"
+                      LogicalName="RigControl.Voice.Plugin" />
+  </ItemGroup>
+
   <!-- La DLL nativa se copia junto al ejecutable (también al de los proyectos que referencian este);
        sin el SDK se compila igual y las acciones K:/B:/L: avisan. -->
   <ItemGroup Condition="Exists('$(SimConnectDll)')">

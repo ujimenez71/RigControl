@@ -184,6 +184,26 @@
             </StackPanel>
         </Border>
 
+        <!-- Voz (solo si el perfil activo tiene órdenes de voz) -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16"
+                Visibility="{Binding VoiceActive, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="VOZ (VOICEATTACK)" Style="{StaticResource CardTitle}" />
+                <TextBlock Text="{Binding VoiceText}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding VoiceProblem}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource AmberBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding VoiceProblem}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
         <!-- Pantalla del ICP (solo si el perfil activo tiene "icp"): lo que hay escrito ahora -->
         <Border Style="{StaticResource Card}" Margin="0,0,0,16"
                 Visibility="{Binding IcpActive, Converter={StaticResource BoolToVisibility}}">

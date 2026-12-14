@@ -229,9 +229,22 @@ public static class ProfileSheet
             sb.AppendLine("</tbody></table></div></section>");
         }
 
-        if (report.Lights.Count > 0 || file.Icp.Count > 0)
+        if (report.Lights.Count > 0 || file.Icp.Count > 0 || report.Voice.Count > 0)
         {
             sb.AppendLine("<section class=\"extra\">");
+            if (report.Voice.Count > 0)
+            {
+                sb.AppendLine("<h2>Órdenes de voz</h2><table><thead><tr><th>Se dice</th><th>Qué hace</th></tr></thead><tbody>");
+                foreach (var v in report.Voice)
+                {
+                    sb.Append($"<tr><td class=\"input\">{E(v.Say)}</td><td>{E(v.Description)}");
+                    if (v.Condition.Length > 0) sb.Append($"<div class=\"cond\">si {E(v.Condition)}</div>");
+                    if (v.Reply.Length > 0) sb.Append($"<div class=\"release\">contesta: {E(v.Reply)}</div>");
+                    if (v.Action.Length > 0) sb.Append($"<div class=\"action\">{E(v.Action)}</div>");
+                    sb.AppendLine("</td></tr>");
+                }
+                sb.AppendLine("</tbody></table>");
+            }
             if (report.Lights.Count > 0)
             {
                 sb.AppendLine("<h2>Luces</h2><table><thead><tr><th>Luz</th><th>Se enciende si</th></tr></thead><tbody>");

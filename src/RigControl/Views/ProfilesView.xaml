@@ -248,6 +248,17 @@
                     </Grid>
                 </TabItem>
 
+                <TabItem Header="{Binding VoiceHeader}">
+                    <DataGrid ItemsSource="{Binding Selected.Voice}" Style="{StaticResource Grid}" Margin="0,8,0,0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Se dice" Binding="{Binding Say}" Width="2*" />
+                            <DataGridTextColumn Header="Qué hace" Binding="{Binding Description}" Width="2*" />
+                            <DataGridTextColumn Header="Solo si" Binding="{Binding Condition}" Width="*" />
+                            <DataGridTextColumn Header="Contesta" Binding="{Binding Reply}" Width="2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+
                 <TabItem Header="{Binding DevicesHeader}">
                     <DataGrid ItemsSource="{Binding Selected.Devices}" Style="{StaticResource Grid}" Margin="0,8,0,0">
                         <DataGrid.Columns>

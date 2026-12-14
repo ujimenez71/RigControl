@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace RigControl.Core.Bindings;
 
-public enum ActionKind { Print, SimEvent, InputEvent, LVar, Key, DcsBios, AVar }
+public enum ActionKind { Print, SimEvent, InputEvent, LVar, Key, DcsBios, AVar, Listen, Macro }
 
 /// <summary>
 /// Acción compilada (se interpreta al cargar el perfil, nunca en el bucle caliente).
@@ -16,7 +16,9 @@ public enum ActionKind { Print, SimEvent, InputEvent, LVar, Key, DcsBios, AVar }
 ///   "key:CTRL+SHIFT+G"                      -> teclado con SendInput (respaldo)
 ///   "D:UFC_1", "D:MASTER_ARM_SW 1", "D:HDG_KNOB INC" -> DCS por DCS-BIOS. Sin valor = pulsador:
 ///                                              1 al pulsar y 0 al soltar (en un toque, 0 a los 50 ms)
+///   "voz:escuchar"                          -> VoiceAttack escucha mientras se mantiene (hold) o alterna (los demás gestos)
 ///   cualquier otro texto                    -> solo se imprime
+/// Macro = una lista de acciones ("actions"): ver MacroStep.
 /// </summary>
 public sealed class ActionSpec
 {
@@ -107,6 +109,13 @@ public sealed class ActionSpec
 
         if (t.Length >= 2 && t[1] == ':' && char.ToUpperInvariant(t[0]) == 'A')
             return ParseSimVar(text, t[2..], out error);
+
+        if (t.StartsWith("voz:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (t[4..].Trim().Equals("escuchar", StringComparison.OrdinalIgnoreCase)) return new ActionSpec { Kind = ActionKind.Listen };
+            error = $"acción \"{text}\": con \"voz:\" solo vale \"voz:escuchar\".";
+            return null;
+        }
 
         if (t.StartsWith("key:", StringComparison.OrdinalIgnoreCase))
         {

@@ -93,6 +93,12 @@ public static class BindingRunner
             }
 
             engine.Tick(now);
+            while (sink.NextPhrase() is { } phrase)
+                switch (engine.Say(phrase, now))
+                {
+                    case Voice.VoiceResult.Unknown: Log.Warning($"Voz: «{phrase}» no está en el perfil \"{profile.Name}\"."); break;
+                    case Voice.VoiceResult.NoCondition: Log.Info($"Voz: «{phrase}», no se cumple su condición."); break;
+                }
             sink.Tick(now);
         }
 

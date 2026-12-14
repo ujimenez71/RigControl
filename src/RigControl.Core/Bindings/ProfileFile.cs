@@ -60,6 +60,9 @@ public sealed class ProfileFile
     /// </summary>
     public List<string> Icp { get; set; } = [];
 
+    /// <summary>Órdenes de voz por VoiceAttack (ver VoiceFile y la carpeta Voice).</summary>
+    public List<VoiceFile> Voice { get; set; } = [];
+
     public static string ProfilesDir { get; } =
         Path.Combine(Path.GetDirectoryName(DeviceCatalog.DefaultPath)!, "profiles");
 
@@ -106,7 +109,8 @@ public sealed class ProfileFile
         var node = JsonSerializer.SerializeToNode(this, WriteOptions)!.AsObject();
         foreach (var empty in new[] { "layers", "lights" })
             if (node[empty] is JsonObject { Count: 0 }) node.Remove(empty);
-        if (node["icp"] is JsonArray { Count: 0 }) node.Remove("icp");
+        foreach (var empty in new[] { "icp", "voice" })
+            if (node[empty] is JsonArray { Count: 0 }) node.Remove(empty);
 
         const string NL = "\r\n";
         var sb = new StringBuilder("{" + NL);
@@ -115,7 +119,7 @@ public sealed class ProfileFile
         {
             var (name, value) = props[i];
             sb.Append("  \"").Append(name).Append("\": ");
-            if (name == "bindings" && value is JsonArray { Count: > 0 } list)
+            if (name is "bindings" or "voice" && value is JsonArray { Count: > 0 } list)
             {
                 sb.Append('[').Append(NL);
                 for (var j = 0; j < list.Count; j++)
@@ -162,13 +166,45 @@ public sealed class BindingFile
     public List<string>? Sequence { get; set; }
 
     public ConditionFile? When { get; set; }
-    public string Action { get; set; } = "";
+
+    /// <summary>La acción. Excluyente con Actions; hace falta una de las dos.</summary>
+    public string? Action { get; set; }
+
+    /// <summary>Varias acciones en orden: ["D:BATT 1", "espera:500", "D:APU 1"]. No vale en un "hold".</summary>
+    public List<string>? Actions { get; set; }
+
+    /// <summary>Las acciones escritas, sean una o varias.</summary>
+    public IEnumerable<string> AllActions() => Actions ?? (Action is null ? [] : [Action]);
 
     /// <summary>Descripción para mostrar (opcional; si falta, se genera a partir de la acción).</summary>
     public string? Desc { get; set; }
 
     /// <summary>Solo en "hold" con K:/B:/L:: reenvía la acción cada tantos ms mientras se mantiene (p. ej. trim).</summary>
     public int? RepeatMs { get; set; }
+}
+
+/// <summary>
+/// Una orden de voz: { "say": "tren arriba; sube el tren", "action": "K:GEAR_UP", "reply": "Tren arriba" }.
+/// Las frases siguen la sintaxis de VoiceAttack (VoicePhrases). Tiene que llevar "action", "reply" o las dos; con
+/// la misma frase y condiciones distintas se elige como en los bindings.
+/// </summary>
+public sealed class VoiceFile
+{
+    public string Say { get; set; } = "";
+    public ConditionFile? When { get; set; }
+
+    /// <summary>La misma sintaxis que en un binding. Opcional si solo contesta.</summary>
+    public string? Action { get; set; }
+
+    /// <summary>Varias acciones en orden, como en un binding; la respuesta llega al terminar.</summary>
+    public List<string>? Actions { get; set; }
+
+    public IEnumerable<string> AllActions() => Actions ?? (Action is null ? [] : [Action]);
+
+    public string? Desc { get; set; }
+
+    /// <summary>Lo que contesta en voz alta, con valores entre llaves como en "icp": "Altitud {A:INDICATED ALTITUDE, feet|0} pies".</summary>
+    public string? Reply { get; set; }
 }
 
 /// <summary>Exactamente una de las propiedades debe tener valor.</summary>

@@ -403,9 +403,36 @@ def graficos(path):
     finish(img, path)
 
 
+def voz(path):
+    """Helicóptero de noche emitiendo por radio: ondas concéntricas y la señal de voz en el horizonte."""
+    rng = random.Random(81)
+    img = vgradient([(0, '#050a18'), (0.45, '#0d1f3a'), (0.75, '#1d4660'), (1, '#2b6a72')])
+    img = stars(img, rng, 220, 0.6)
+    img = glow(img, 0.72 * CW, 0.44 * CH, 520 * SS, '#2f8f9a', 0.45, 2.0)
+    hx, hy = 0.72 * CW, 0.44 * CH
+    for i, r in enumerate((150, 235, 330, 435, 550)):
+        def ring(d, r=r):
+            for a0 in (-28, 152):
+                d.arc([hx - r * SS, hy - r * SS, hx + r * SS, hy + r * SS], a0, a0 + 56, fill=255, width=3 * SS)
+        img = blend(img, '#7cf2c8', mask_from(ring, blur=1.2) * (0.55 - i * 0.09))
+    for base, amp, col, fog in [(0.88, 0.26, '#173a4c', 0.4), (0.97, 0.24, '#0c2230', 0.18), (1.05, 0.20, '#060f17', 0.0)]:
+        img = mountains(img, rng, base, amp, col, '#3f8a90', fog)
+    def wave(d):
+        for i in range(150):
+            x = (0.40 + i * 0.004) * CW
+            env = math.exp(-((i - 75) / 34.0) ** 2)
+            h = (4 + 46 * env * abs(math.sin(i * 0.55) * math.cos(i * 0.17 + 0.6))) * SS
+            d.line([(x, 0.86 * CH - h), (x, 0.86 * CH + h)], fill=255, width=2 * SS)
+    m = mask_from(wave, blur=0.5)
+    img = blend(img, '#3dffa0', mask_from(wave, blur=7) * 0.35)
+    img = blend(img, '#8dffcb', m * 0.75)
+    img = silhouette(img, HELO_SIDE, 0.72, 0.44, 2.3, '#03060a', angle=-4)
+    finish(img, path)
+
+
 SCENES = {
     'monitor': monitor, 'ejecucion': ejecucion, 'perfiles': perfiles, 'hangar': hangar,
-    'mods': mods, 'instantaneas': instantaneas, 'graficos': graficos,
+    'mods': mods, 'instantaneas': instantaneas, 'graficos': graficos, 'voz': voz,
 }
 
 

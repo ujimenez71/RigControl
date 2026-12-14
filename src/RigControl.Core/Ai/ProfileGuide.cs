@@ -63,7 +63,8 @@ mandos reales del usuario y siguiendo sus preferencias. Habla siempre en españo
   "layers": { "nombreCapa": <condición> },
   "bindings": [ <binding>, ... ],
   "lights": { "<luz>": "<condición de estado>" | ["<cond>", "<cond>"] },
-  "icp": ["línea 1", ... hasta 5]
+  "icp": ["línea 1", ... hasta 5],
+  "voice": [ <orden de voz>, ... ]
 }
 
 (Los // de arriba solo explican; en el JSON real no van.) "sim" se puede omitir si "aircraft" lo deja
@@ -106,7 +107,11 @@ No puede haber dos bindings con el mismo disparador (entrada + gesto) y la misma
   "A:VARIABLE[, unidades]=valor" (escribe una variable de simulación; solo las "settable" del SDK, p. ej.
   "A:GENERAL ENG THROTTLE LEVER POSITION:1, percent=50"; prefiere B: o K: si existen).
 - Teclado: "key:CTRL+SHIFT+G" (va a la ventana con el foco; con "hold" se mantiene la tecla).
+- "voz:escuchar": botón para hablar a VoiceAttack (con "hold", escucha mientras se mantiene).
 - Sin prefijo: solo se escribe en el registro (no hace nada).
+- Varias acciones en orden: en vez de "action", "actions":["D:BATT_SW 1","espera:500","D:APU_BTN"]. Entre dos
+  acciones hay siempre 100 ms; "espera:MS" (1..30000) añade más. Vale con todos los gestos menos "hold", y en
+  "voice". No la uses para una sola acción ni inventes los pasos de un procedimiento: pon los que pida el usuario.
 
 ## Condiciones ("when", capas)
 
@@ -140,5 +145,14 @@ valores entre llaves: {D:CONTROL} (texto si el control tiene salida de texto -fr
 si no, su valor entero), {A:VAR, unidades}, {L:Var}, {perfil}, {avion}, {hora}; formato con "|":
 {X|0.0} número, {hora|HH:mm} hora, {D:X|1..3} recorte de caracteres (base 1). "[[" y "{{" = el carácter.
 Solo si el usuario la pide y el perfil usa el ICP de WinWing (no hace falta declararlo en "devices").
+
+## Órdenes de voz ("voice", con VoiceAttack)
+
+{"say":"tren arriba; [sube;recoge] el tren","action":"...","desc":"...","reply":"Tren arriba","when":<condición opcional>}
+"say": frases en español separadas por ";" ; "[a;b]" = una de las opciones, "[a;]" = opcional, "[1..9]" = número.
+Sin llaves ni asteriscos. "action" igual que en un binding (se ejecuta como un toque) y/o "reply", lo que
+contesta en voz alta, con los mismos valores entre llaves que "icp": "Altitud {A:INDICATED ALTITUDE, feet|0} pies".
+Dos órdenes no pueden compartir una frase, salvo la misma "say" con condiciones distintas (para alternar).
+Frases cortas, de dos palabras o más y que no se parezcan entre sí. Solo si el usuario pide voz.
 """;
 }

@@ -32,6 +32,39 @@
             <Setter Property="MinWidth" Value="0" />
         </Style>
 
+        <!-- Lista de acciones en orden; con una sola, únicamente los botones de añadir -->
+        <DataTemplate x:Key="ActionList" DataType="{x:Type vm:ActionListViewModel}">
+            <StackPanel Margin="0,0,0,4">
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" MaxHeight="220" HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="Se envían en este orden. Elige una para editarla debajo."
+                         Visibility="{Binding IsList, Converter={StaticResource BoolToVisibility}}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ActionStepViewModel}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
+                                    <Button Content="↑" Click="ActionUp_Click" Style="{StaticResource SmallButton}" ToolTip="Antes" />
+                                    <Button Content="↓" Click="ActionDown_Click" Style="{StaticResource SmallButton}" Margin="2,0,0,0" ToolTip="Después" />
+                                    <Button Content="✕" Click="RemoveAction_Click" Style="{StaticResource SmallButton}" Margin="2,0,0,0" ToolTip="Quitar" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Number}" Width="22" Opacity="0.6" VerticalAlignment="Center" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                                    <TextBlock Text="{Binding Text}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Opacity="0.55"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Button Content="＋ Otra acción" Click="AddAction_Click" Style="{StaticResource SmallButton}"
+                            ToolTip="Varias acciones seguidas, en orden" />
+                    <Button Content="＋ Espera" Click="AddWait_Click" Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+                            ToolTip="Una pausa antes de la acción siguiente" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
         <!-- Editor de una condición (de un binding o de una capa): todas / alguna de varias piezas -->
         <DataTemplate x:Key="ConditionEditor" DataType="{x:Type vm:ConditionEditViewModel}">
             <StackPanel>
@@ -206,7 +239,7 @@
                                 <DataTemplate DataType="{x:Type vm:BindingEditViewModel}">
                                     <StackPanel Margin="0,2">
                                         <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Action}" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                        <TextBlock Text="{Binding ActionText}" FontFamily="Cascadia Mono, Consolas" FontSize="11"
                                                    Opacity="0.55" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </DataTemplate>
@@ -292,7 +325,8 @@
 
                             <!-- Acción -->
                             <TextBlock Text="ACCIÓN" Style="{StaticResource Label}" Margin="0,18,0,4" />
-                            <TextBlock Text="Se envía a" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                            <ContentControl Content="{Binding Actions}" ContentTemplate="{StaticResource ActionList}" Focusable="False" />
+                            <TextBlock Text="Se envía a" Style="{StaticResource Label}" />
                             <ComboBox ItemsSource="{x:Static vm:BindingEditViewModel.Targets}" DisplayMemberPath="Label"
                                       SelectedValuePath="Value" SelectedValue="{Binding Target}" />
                             <TextBlock Text="{Binding TargetHelp}" Style="{StaticResource Hint}" />
@@ -340,7 +374,7 @@
                             </TextBlock>
 
                             <TextBlock Text="Resultado" Style="{StaticResource Label}" />
-                            <TextBlock Text="{Binding Action}" FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ActionText}" FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Error}" Foreground="#D9342B" TextWrapping="Wrap" Margin="0,6,0,0"
                                        Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
@@ -565,6 +599,115 @@
                 </StackPanel>
             </ScrollViewer>
         </TabItem>
+        <!-- Órdenes de voz (VoiceAttack) -->
+        <TabItem Header="{Binding VoiceHeader}">
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="440" />
+                </Grid.ColumnDefinitions>
+                <DockPanel Grid.Column="0">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                        <Button Content="＋  Añadir" Click="NewVoice_Click" Margin="0,0,8,0" />
+                        <Button Content="Duplicar" Click="DuplicateVoice_Click" Margin="0,0,8,0" />
+                        <Button Content="Borrar" Click="DeleteVoice_Click" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0"
+                               Text="Si cambias las frases o el nombre del perfil, vuelve a instalar en la pantalla Voz. Las acciones, condiciones y respuestas se aplican al guardar, sin instalar nada. Para hablar solo con un botón pulsado, asígnale «VoiceAttack (botón para hablar)» en Bindings." />
+                    <DataGrid x:Name="VoiceGrid" ItemsSource="{Binding Voice}" SelectedItem="{Binding SelectedVoice}"
+                              AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None"
+                              SelectionMode="Single" CanUserSortColumns="False" CanUserReorderColumns="False" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Se dice" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:VoiceEditViewModel}">
+                                        <StackPanel Margin="0,2">
+                                            <TextBlock Text="{Binding SayText}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ConditionText}" FontSize="11" Opacity="0.55" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Qué hace" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:VoiceEditViewModel}">
+                                        <StackPanel Margin="0,2">
+                                            <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ActionText}" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                                       Opacity="0.55" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="28">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:VoiceEditViewModel}">
+                                        <TextBlock Text="⚠" Foreground="#D9342B" ToolTip="{Binding Error}" VerticalAlignment="Center"
+                                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+
+                <Border Grid.Column="2" Padding="16,4,16,12" CornerRadius="6" BorderThickness="1"
+                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedVoice, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel DataContext="{Binding SelectedVoice}">
+                            <TextBlock Text="Frases" Style="{StaticResource Label}" />
+                            <TextBox x:Name="VoiceSayBox" Text="{Binding Say, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="{Binding PhrasesText}" Style="{StaticResource Hint}" FontWeight="SemiBold" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Separa las alternativas con «;». Entre corchetes, opciones: «[sube;recoge] el tren»; «[ya;]» es opcional; «[1..9]», un número." />
+
+                            <TextBlock Text="Acción" Style="{StaticResource Label}" />
+                            <ContentControl Content="{Binding Actions}" ContentTemplate="{StaticResource ActionList}" Focusable="False" />
+                            <TextBox Text="{Binding Action, UpdateSourceTrigger=PropertyChanged}" FontFamily="Cascadia Mono, Consolas"
+                                     ToolTip="D:CONTROL VALOR (DCS), K:EVENTO, B:CONTROL=valor, L:/A: (MSFS) o key:CTRL+G (teclado). Escribe palabras para buscar en la lista. Vacía = solo contesta." />
+                            <TextBlock Text="{Binding ActionHelp}" Style="{StaticResource Hint}" />
+                            <ListBox ItemsSource="{Binding DataContext.VoiceSuggestions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                     MaxHeight="150" Margin="0,4,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                     MouseLeftButtonUp="VoiceSuggestion_Click" ToolTip="Haz clic en una para usarla; escribe arriba para filtrar">
+                                <ListBox.Style>
+                                    <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DataContext.VoiceSuggestions.Count, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.Style>
+                            </ListBox>
+
+                            <TextBlock Text="Respuesta hablada (opcional)" Style="{StaticResource Label}" />
+                            <TextBox x:Name="VoiceReplyBox" Text="{Binding Reply, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Right" Content="Insertar" Click="VoiceInsert_Click" Margin="8,0,0,0" Style="{StaticResource SmallButton}"
+                                        ToolTip="Inserta el valor elegido donde está el cursor" />
+                                <ComboBox x:Name="VoiceFieldBox" IsEditable="True" IsTextSearchEnabled="True" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                          ItemsSource="{Binding DataContext.IcpFields, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                          ToolTip="Valores del simulador que puede decir en voz alta" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Por ejemplo: «Altitud {A:INDICATED ALTITUDE, feet|0} pies». Con varias acciones, contesta al terminar. Si alguna no llega al simulador, lo dice en vez de confirmar." />
+
+                            <TextBlock Text="Condición" Style="{StaticResource Label}" />
+                            <ContentControl Content="{Binding Condition}" ContentTemplate="{StaticResource ConditionEditor}" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Con la misma frase en dos órdenes, una con condición y otra sin ella, se alterna (p. ej. «luces» enciende o apaga)." />
+
+                            <TextBlock Text="Descripción (opcional)" Style="{StaticResource Label}" />
+                            <TextBox Text="{Binding Desc, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="{Binding Error}" Foreground="#D9342B" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </TabItem>
+
         <!-- Tiempos de los gestos e histéresis de las zonas de eje (valen para todo el perfil) -->
         <TabItem Header="Tiempos">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">

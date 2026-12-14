@@ -86,6 +86,28 @@ public sealed class RunViewModel : ObservableObject, IDisposable
     /// <summary>Luces de WinWing encendidas ahora ("pto2:GEAR_NOSE, ...") o "ninguna".</summary>
     public string WinWingText { get => _winwingText; private set => Set(ref _winwingText, value); }
 
+    private bool _voiceActive;
+    private string _voiceText = "";
+    private string _voiceProblem = "";
+
+    /// <summary>El perfil activo tiene órdenes de voz.</summary>
+    public bool VoiceActive { get => _voiceActive; private set => Set(ref _voiceActive, value); }
+    public string VoiceText { get => _voiceText; private set => Set(ref _voiceText, value); }
+
+    /// <summary>Qué falta para que funcione la voz ("" = nada).</summary>
+    public string VoiceProblem { get => _voiceProblem; private set => Set(ref _voiceProblem, value); }
+
+    private void RefreshVoice(RunSession? s)
+    {
+        var v = s?.Voice;
+        VoiceActive = v?.Active ?? false;
+        if (v is null || !VoiceActive) return;
+        VoiceText = !v.Connected ? "Esperando a VoiceAttack…"
+            : $"Conectado · perfil de voz: {(v.VoiceAttackProfile.Length > 0 ? v.VoiceAttackProfile : "ninguno")}" +
+              (v.LastPhrase.Length > 0 ? $" · última frase: «{v.LastPhrase}»" : "");
+        VoiceProblem = v.Connected ? v.Problem : "Ábrelo si está cerrado. Si ya está abierto, instala el complemento desde la pantalla Voz.";
+    }
+
     private bool _icpActive;
     private string _icpStatus = "";
     private IcpSnapshot? _icpShown;
@@ -245,6 +267,7 @@ public sealed class RunViewModel : ObservableObject, IDisposable
         var ww = s?.WinWingLights ?? [];
         WinWingText = ww.Count == 0 ? "Ninguna encendida" : "Encendidas: " + string.Join(", ", ww);
         RefreshIcp(s);
+        RefreshVoice(s);
 
         if (s is null)
         {

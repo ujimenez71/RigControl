@@ -75,6 +75,8 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         Selected = Bindings.FirstOrDefault();
         foreach (var (name, def) in file.Layers) AddLayer(new LayerEditViewModel(name, ConditionEditViewModel.FromFile(def, isLayer: true)));
         foreach (var (led, value) in file.Lights) AddLight(LightFromJson(led, value));
+        foreach (var v in file.Voice) AddVoice(VoiceEditViewModel.FromFile(v));
+        SelectedVoice = Voice.FirstOrDefault();
         for (var i = 0; i < IcpLines.Length; i++)
         {
             if (i < file.Icp.Count) IcpLines[i].Text = file.Icp[i];
@@ -89,6 +91,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         {
             _inputEvents = [.. events.Keys.Order(StringComparer.OrdinalIgnoreCase)];
             RefreshSuggestions();
+            RefreshVoiceSuggestions();
         };
         _simTimer.Start();
         Validate();
@@ -185,6 +188,106 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
     /// </summary>
     public string[] LightVars { get; private set; } = LightTermViewModel.CommonVars;
 
+    // ------------------------------------------------------------ órdenes de voz
+
+    private VoiceEditViewModel? _selectedVoice;
+
+    public ObservableCollection<VoiceEditViewModel> Voice { get; } = [];
+    public string VoiceHeader => $"Voz ({Voice.Count})";
+
+    public VoiceEditViewModel? SelectedVoice
+    {
+        get => _selectedVoice;
+        set
+        {
+            if (_isCapturing) StopCapture("");
+            if (!Set(ref _selectedVoice, value)) return;
+            Raise(nameof(HasSelectedVoice));
+            RefreshVoiceSuggestions();
+        }
+    }
+
+    public bool HasSelectedVoice => _selectedVoice is not null;
+
+    /// <summary>Acciones sugeridas para la orden elegida ("D:CONTROL 1 · descripción: posición"), filtradas por lo escrito.</summary>
+    public ObservableCollection<string> VoiceSuggestions { get; } = [];
+
+    public void NewVoice()
+    {
+        var v = VoiceEditViewModel.FromFile(new VoiceFile());
+        AddVoice(v);
+        SelectedVoice = v;
+        Touch();
+    }
+
+    public void DuplicateVoice()
+    {
+        if (_selectedVoice is null) return;
+        var copy = VoiceEditViewModel.FromFile(_selectedVoice.ToFile());
+        AddVoice(copy, Voice.IndexOf(_selectedVoice) + 1);
+        SelectedVoice = copy;
+        Touch();
+    }
+
+    public void DeleteVoice()
+    {
+        if (_selectedVoice is null) return;
+        var i = Voice.IndexOf(_selectedVoice);
+        _selectedVoice.Changed -= Touch;
+        Voice.RemoveAt(i);
+        SelectedVoice = Voice.Count == 0 ? null : Voice[Math.Min(i, Voice.Count - 1)];
+        Raise(nameof(VoiceHeader));
+        Touch();
+    }
+
+    private void AddVoice(VoiceEditViewModel v, int index = -1)
+    {
+        v.Changed += Touch;
+        v.ActionEdited += () => { if (ReferenceEquals(v, _selectedVoice)) RefreshVoiceSuggestions(); };
+        v.DcsControls = _dcsControls;
+        Voice.Insert(index < 0 ? Voice.Count : index, v);
+        Raise(nameof(VoiceHeader));
+    }
+
+    /// <summary>"ACCIÓN · descripción" -> se queda la acción.</summary>
+    public void PickVoiceSuggestion(string text)
+    {
+        if (_selectedVoice is null) return;
+        var dot = text.IndexOf(" · ", StringComparison.Ordinal);
+        _selectedVoice.Action = dot > 0 ? text[..dot] : text;
+    }
+
+    private void RefreshVoiceSuggestions()
+    {
+        VoiceSuggestions.Clear();
+        if (_selectedVoice is null || _selectedVoice.Actions.Selected.IsWait) return;
+        // Todas las palabras escritas, en la acción o en la descripción ("foco off").
+        var words = _selectedVoice.Action.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var s in VoiceActions().Where(s => words.All(w => s.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(200))
+            VoiceSuggestions.Add(s);
+    }
+
+    /// <summary>Primero lo que ya hacen los botones de este perfil; luego lo del avión o del simulador.</summary>
+    private IEnumerable<string> VoiceActions()
+    {
+        foreach (var (b, a) in Bindings.SelectMany(b => b.Actions.Items.Select(a => (b, a)))
+                     .Where(x => x.a.Text.Contains(':') && !x.a.IsWait && x.a.Text != "voz:escuchar").DistinctBy(x => x.a.Text))
+            yield return $"{a.Text} · {(b.Actions.IsList ? a.Description : b.Description)} (ya en un botón)";
+        if (_sim0 == "il2") yield break; // IL-2 solo admite teclas
+        if (_dcsControls.Count > 0)
+        {
+            foreach (var c in _dcsControls.Where(c => c.Inputs.Length > 0).DistinctBy(c => c.Name))
+            {
+                if (c.Positions.Length == 0) { yield return $"D:{c.Name} · {c.Description}"; continue; }
+                for (var i = 0; i < c.Positions.Length; i++) yield return $"D:{c.Name} {i} · {c.Description}: {c.Positions[i]}";
+            }
+            yield break;
+        }
+        if (_sim0 == "dcs") yield break;
+        foreach (var e in _inputEvents) yield return "B:" + e;
+        foreach (var e in ActionDescriber.CommonSimEvents) yield return $"K:{e} · {ActionDescriber.Describe("K:" + e)}";
+    }
+
     // ------------------------------------------------------------ capas
 
     public void NewLayer()
@@ -205,7 +308,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
 
     /// <summary>¿Alguna condición (de bindings o de otras capas) usa la capa? Para avisar antes de borrarla.</summary>
     public bool LayerInUse(LayerEditViewModel layer) =>
-        Bindings.Any(b => b.Condition.UsesLayer(layer.Name)) || Layers.Any(l => l != layer && l.Condition.UsesLayer(layer.Name));
+        Bindings.Any(b => b.Condition.UsesLayer(layer.Name)) || Voice.Any(v => v.Condition.UsesLayer(layer.Name)) || Layers.Any(l => l != layer && l.Condition.UsesLayer(layer.Name));
 
     private void AddLayer(LayerEditViewModel layer)
     {
@@ -213,6 +316,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         layer.Renamed += (from, to) =>
         {
             foreach (var b in Bindings) b.Condition.RenameLayer(from, to);
+            foreach (var v in Voice) v.Condition.RenameLayer(from, to);
             foreach (var l in Layers) l.Condition.RenameLayer(from, to);
             RefreshLayerNames();
         };
@@ -279,7 +383,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
     public static GestureOption[] Gestures => BindingEditViewModel.Gestures;
 
     public string Name { get => _name; set { if (Set(ref _name, value)) Touch(); } }
-    public string Sim { get => _sim0; set { if (Set(ref _sim0, value)) { Touch(); _dcsControlsFor = "?"; RefreshDcsControls(); } } }
+    public string Sim { get => _sim0; set { if (Set(ref _sim0, value)) { Touch(); _dcsControlsFor = "?"; RefreshDcsControls(); RefreshVoiceSuggestions(); } } }
     public string AircraftText { get => _aircraftText; set { if (Set(ref _aircraftText, value)) Touch(); } }
     public string Notes { get => _notes; set { if (Set(ref _notes, value)) Touch(); } }
 
@@ -389,6 +493,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         _dcsControlsFor = aircraft;
         _dcsControls = aircraft is null ? [] : DcsBiosCatalog.ForAircraft(aircraft);
         foreach (var b in Bindings) b.DcsControls = _dcsControls;
+        foreach (var v in Voice) v.DcsControls = _dcsControls;
         var dcsVars = _dcsControls.Where(c => c.Address is not null).Select(c => "D:" + c.Name).Distinct().Order().ToArray();
         var il2 = _sim0 == "il2";
         LightVars = il2 ? Il2LightVars : dcsVars.Length > 0 ? dcsVars : LightTermViewModel.CommonVars;
@@ -396,6 +501,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         IcpFields = il2 ? IcpFieldOption.Il2 : IcpFieldOption.For(_dcsControls);
         Raise(nameof(IcpFields));
         RefreshSuggestions();
+        RefreshVoiceSuggestions();
     }
 
     /// <summary>Sugerencias para el nombre: B: del avión cargado, K: frecuentes o controles de DCS-BIOS, filtradas por lo escrito.</summary>
@@ -611,6 +717,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         Bindings = [.. Bindings.Select(b => b.ToFile())],
         Lights = LightsToJson(),
         Icp = IcpToList(),
+        Voice = [.. Voice.Select(v => v.ToFile())],
     };
 
     /// <summary>Las líneas del ICP hasta la última con texto (las vacías de en medio se quedan: son líneas en blanco).</summary>
@@ -626,6 +733,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         // Entradas usadas: las de los bindings y las de las condiciones (de bindings y de capas).
         var inputs = Bindings.Select(b => b.Input)
             .Concat(Bindings.SelectMany(b => b.Condition.Terms).Select(t => t.Input))
+            .Concat(Voice.SelectMany(v => v.Condition.Terms).Select(t => t.Input))
             .Concat(Layers.SelectMany(l => l.Condition.Terms).Select(t => t.Input)).ToList();
         var used = new Dictionary<string, string>(_devices, StringComparer.OrdinalIgnoreCase);
         foreach (var alias in _devices.Keys.Where(a => !_original.Devices.ContainsKey(a)))
@@ -733,7 +841,7 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
             var b = Bindings[i];
             var row = report.Bindings.Count == Bindings.Count ? report.Bindings[i] : null;
             b.InputText = row?.InputText ?? (b.IsSequence ? b.SequenceText : b.Input.Length == 0 ? "(sin entrada)" : b.Input);
-            b.KindText = Targets.First(t => t.Value == b.Target).Label;
+            b.KindText = b.Actions.IsList ? ProfileInspector.KindName(ActionKind.Macro) : Targets.First(t => t.Value == b.Target).Label;
             b.ConditionText = row?.Condition ?? "";
             var prefix = $"binding #{i + 1}:";
             b.Error = string.Join("\n", report.Errors.Where(e => e.StartsWith(prefix, StringComparison.Ordinal))
@@ -752,6 +860,11 @@ public sealed class ProfileEditorViewModel : ObservableObject, IDisposable
         foreach (var line in IcpLines)
             line.Error = string.Join("\n", report.Errors.Where(e => e.StartsWith($"icp, línea {line.Number}:", StringComparison.Ordinal))
                                                            .Select(e => e[(e.IndexOf(':') + 1)..].Trim()));
+        for (var i = 0; i < Voice.Count; i++)
+        {
+            var prefix = $"voz #{i + 1}:";
+            Voice[i].Error = string.Join("\n", report.Errors.Where(e => e.StartsWith(prefix, StringComparison.Ordinal)).Select(e => e[prefix.Length..].Trim()));
+        }
         PrepareLiveLights(file);
         Raise(nameof(BindingsHeader));
 

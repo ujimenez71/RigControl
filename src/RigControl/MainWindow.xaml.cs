@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         ("mods", "◢ 05 · EQUIPAMIENTO", "MODS", "Bibliotecas y conjuntos de mods con uniones de directorio."),
         ("instantaneas", "◢ 06 · RESPALDO", "INSTANTÁNEAS", "Copias de la configuración de DCS, MSFS y RigControl."),
         ("graficos", "◢ 07 · RENDIMIENTO", "GRÁFICOS", "Perfiles gráficos, medición de FPS y optimizador para VR."),
+        ("voz", "◢ 08 · COMUNICACIONES", "VOZ", "Órdenes habladas con VoiceAttack para DCS, MSFS e IL-2."),
     ];
 
     private readonly MonitorViewModel _monitor = new();
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
     private readonly ModsViewModel _mods = new();
     private readonly SnapshotsViewModel _snapshots = new();
     private readonly GraphicsViewModel _graphics = new();
+    private readonly VoiceViewModel _voice = new();
 
     public MainWindow()
     {
@@ -38,6 +40,8 @@ public partial class MainWindow : Window
         ModsPage.DataContext = _mods;
         SnapshotsPage.DataContext = _snapshots;
         GraphicsPage.DataContext = _graphics;
+        VoicePage.DataContext = _voice;
+        VoicePage.AddToHangarsRequested += () => { if (_voice.Exe is { } exe) _voice.ShowHangarResult(_hangar.AddVoiceAttack(exe)); };
         _hangar.StartRunRequested += _run.StartAuto;
         ShowBanner(0);
 
@@ -66,7 +70,7 @@ public partial class MainWindow : Window
 
     private void Nav_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (MonitorPage is null || RunPage is null || ProfilesPage is null || HangarPage is null || ModsPage is null || SnapshotsPage is null || GraphicsPage is null) return; // durante InitializeComponent
+        if (MonitorPage is null || RunPage is null || ProfilesPage is null || HangarPage is null || ModsPage is null || SnapshotsPage is null || GraphicsPage is null || VoicePage is null) return; // durante InitializeComponent
         var page = Nav.SelectedIndex;
         MonitorPage.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
         RunPage.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -75,6 +79,8 @@ public partial class MainWindow : Window
         ModsPage.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
         SnapshotsPage.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
         GraphicsPage.Visibility = page == 6 ? Visibility.Visible : Visibility.Collapsed;
+        VoicePage.Visibility = page == 7 ? Visibility.Visible : Visibility.Collapsed;
+        _voice.SetVisible(page == 7);
         _graphics.SetVisible(page == 6);
         _snapshots.SetVisible(page == 5);
         _monitor.SetVisible(page == 0);

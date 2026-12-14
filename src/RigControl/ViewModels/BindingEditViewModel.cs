@@ -3,7 +3,7 @@ using RigControl.Core.Bindings;
 namespace RigControl.ViewModels;
 
 /// <summary>A dónde se envía una acción (el prefijo de la acción en el JSON).</summary>
-public enum ActionTarget { Cabin, Event, Variable, SimVar, Key, Dcs, Text }
+public enum ActionTarget { Cabin, Event, Variable, SimVar, Key, Dcs, Listen, Wait, Text }
 
 public sealed record TargetOption(ActionTarget Value, string Label, string Help);
 public sealed record GestureOption(string Value, string Label);
@@ -34,6 +34,8 @@ public sealed class BindingEditViewModel : ObservableObject
         new(ActionTarget.SimVar, "MSFS (variable de simulación)", "A: escribe una variable de simulación. Solo cambian algo las que el SDK marca como modificables («settable»); si existe un B: o un K: para lo mismo, mejor ese. Necesita un valor."),
         new(ActionTarget.Key, "Teclado", "Simula una tecla o combinación en la ventana que tenga el foco."),
         new(ActionTarget.Dcs, "DCS (cabina)", "D: un control de la cabina de DCS a través de DCS-BIOS. Sin valor = pulsador (1 al pulsar, 0 al soltar)."),
+        new(ActionTarget.Listen, "VoiceAttack (botón para hablar)", "VoiceAttack solo escucha mientras mantienes el botón (gesto «Mientras se mantiene»); con los demás gestos, escucha o deja de escuchar cada vez."),
+        new(ActionTarget.Wait, "Espera (entre dos acciones)", "Pausa antes de la acción siguiente de la lista. Entre dos acciones hay siempre 100 ms; esto añade más."),
         new(ActionTarget.Text, "Nada (solo registro)", "No envía nada: el texto solo aparece en el registro de Ejecución."),
     ];
 
@@ -64,6 +66,10 @@ public sealed class BindingEditViewModel : ObservableObject
     public System.Collections.ObjectModel.ObservableCollection<SequenceStepViewModel> Steps { get; } = [];
     /// <summary>Condición del binding (editable: ninguna, todas o alguna de varias piezas).</summary>
     public ConditionEditViewModel Condition { get; private set; } = ConditionEditViewModel.FromFile(null);
+
+    /// <summary>Las acciones del binding; el panel (destino, nombre, valor) edita la elegida.</summary>
+    public ActionListViewModel Actions { get; private init; } = new(null, null);
+
     private string _conditionText = "";
     public string ConditionText { get => _conditionText; set { if (Set(ref _conditionText, value)) Raise(nameof(TriggerDetail)); } }
 
@@ -120,8 +126,11 @@ public sealed class BindingEditViewModel : ObservableObject
         get => _target;
         set
         {
+            var wasWait = _target == ActionTarget.Wait;
             if (!Set(ref _target, value)) return;
+            if (wasWait) Value = ""; // los milisegundos no son un valor para el simulador
             if (value == ActionTarget.Key) Name = ""; // la tecla se captura de nuevo
+            if (value == ActionTarget.Wait && !int.TryParse(_value, out _)) Value = "500";
             Raise(nameof(TargetHelp)); Raise(nameof(NameLabel)); Raise(nameof(HasValue)); Raise(nameof(ValueHint));
             Raise(nameof(IsKey)); Raise(nameof(IsNotKey)); Raise(nameof(ShowRepeat));
             OnActionChanged();
@@ -137,10 +146,10 @@ public sealed class BindingEditViewModel : ObservableObject
     public string RepeatMs { get => _repeatMs; set { if (Set(ref _repeatMs, value.Trim())) OnChanged(); } }
 
     public bool IsKey => _target == ActionTarget.Key;
-    public bool IsNotKey => _target != ActionTarget.Key;
-    public bool HasValue => _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar or ActionTarget.Dcs;
+    public bool IsNotKey => _target is not (ActionTarget.Key or ActionTarget.Listen or ActionTarget.Wait);
+    public bool HasValue => _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar or ActionTarget.Dcs or ActionTarget.Wait;
     /// <summary>"repeatMs" solo vale en un hold con acción de MSFS.</summary>
-    public bool ShowRepeat => _gesture == "hold" && _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar;
+    public bool ShowRepeat => !Actions.IsList && _gesture == "hold" && _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar;
     public string TargetHelp => Targets.First(t => t.Value == _target).Help;
 
     public string NameLabel => _target switch
@@ -151,6 +160,8 @@ public sealed class BindingEditViewModel : ObservableObject
         ActionTarget.SimVar => "Variable de simulación (A:), con las unidades tras una coma",
         ActionTarget.Key => "Tecla (haz clic aquí y pulsa la combinación)",
         ActionTarget.Dcs => "Control de DCS-BIOS",
+        ActionTarget.Listen => "No necesita nada más",
+        ActionTarget.Wait => "Cuánto se espera",
         _ => "Texto para el registro",
     };
 
@@ -161,10 +172,11 @@ public sealed class BindingEditViewModel : ObservableObject
         ActionTarget.Variable => "Valor (obligatorio).",
         ActionTarget.SimVar => "Valor (obligatorio), en las unidades de la variable. Sin unidades = \"Number\".",
         ActionTarget.Dcs => "Valor: vacío = pulsador; INC, DEC, TOGGLE o un número.",
+        ActionTarget.Wait => $"Milisegundos (500 = medio segundo), hasta {MacroStep.MaxWaitMs}.",
         _ => "",
     };
 
-    /// <summary>La acción compuesta, tal como irá al JSON.</summary>
+    /// <summary>La acción elegida, compuesta tal como irá al JSON.</summary>
     public string Action => _target switch
     {
         ActionTarget.Cabin => "B:" + _name + (_value.Length > 0 ? "=" + _value : ""),
@@ -173,10 +185,15 @@ public sealed class BindingEditViewModel : ObservableObject
         ActionTarget.SimVar => "A:" + _name + "=" + _value,
         ActionTarget.Key => "key:" + _name,
         ActionTarget.Dcs => "D:" + _name + (_value.Length > 0 ? " " + _value : ""),
+        ActionTarget.Listen => "voz:escuchar",
+        ActionTarget.Wait => MacroStep.WaitPrefix + _value,
         _ => _name,
     };
 
-    public string AutoDescription => ActionDescriber.Describe(Action, _dcsControls);
+    /// <summary>Todas las acciones, para la tabla y el resultado.</summary>
+    public string ActionText => Actions.Text;
+
+    public string AutoDescription => Actions.Description;
 
     private IReadOnlyList<DcsControl>? _dcsControls;
 
@@ -184,7 +201,7 @@ public sealed class BindingEditViewModel : ObservableObject
     public IReadOnlyList<DcsControl>? DcsControls
     {
         get => _dcsControls;
-        set { _dcsControls = value; Raise(nameof(AutoDescription)); Raise(nameof(Description)); }
+        set { _dcsControls = value; Actions.DcsControls = value; Raise(nameof(AutoDescription)); Raise(nameof(Description)); }
     }
     public string Description => string.IsNullOrWhiteSpace(_desc) ? AutoDescription : _desc;
     public string GestureText => IsSequence ? "secuencia" : ProfileInspector.GestureName(ParseGesture(_gesture));
@@ -207,9 +224,12 @@ public sealed class BindingEditViewModel : ObservableObject
             Condition = ConditionEditViewModel.FromFile(f.When),
             _desc = f.Desc ?? "",
             _repeatMs = f.RepeatMs?.ToString() ?? "",
+            Actions = new ActionListViewModel(f.Action, f.Actions),
         };
         foreach (var s in f.Sequence ?? []) vm.AddStep(s);
-        vm.SplitAction(f.Action);
+        vm.SplitAction(vm.Actions.Selected.Text);
+        vm.Actions.SelectedChanged += vm.LoadSelectedAction;
+        vm.Actions.Changed += () => { vm.Raise(nameof(ShowRepeat)); vm.RaiseActionText(); vm.OnChanged(); };
         vm._inputText = vm.IsSequence ? vm.SequenceText : vm._input;
         vm.Condition.Changed += () => { vm.Raise(nameof(HasCondition)); vm.OnChanged(); };
         return vm;
@@ -221,12 +241,22 @@ public sealed class BindingEditViewModel : ObservableObject
         Gesture = IsSequence ? null : _gesture,
         Sequence = IsSequence ? [.. Steps.Select(s => s.Input)] : null,
         When = Condition.ToFile(),
-        Action = Action,
+        Action = Actions.IsList ? null : Action,
+        Actions = Actions.Many,
         Desc = string.IsNullOrWhiteSpace(_desc) ? null : _desc.Trim(),
         RepeatMs = int.TryParse(_repeatMs, out var r) && ShowRepeat ? r : null,
     };
 
     public BindingEditViewModel Clone() => FromFile(ToFile());
+
+    /// <summary>Se edita otra acción de la lista: se reparte en destino, nombre y valor.</summary>
+    private void LoadSelectedAction()
+    {
+        SplitAction(Actions.Selected.Text);
+        foreach (var p in new[] { nameof(Target), nameof(Name), nameof(Value), nameof(TargetHelp), nameof(NameLabel), nameof(HasValue),
+                                  nameof(ValueHint), nameof(IsKey), nameof(IsNotKey), nameof(ShowRepeat), nameof(Action) })
+            Raise(p);
+    }
 
     /// <summary>"B:NOMBRE=1" -> destino Cabina, nombre NOMBRE, valor 1 (y así con cada prefijo).</summary>
     private void SplitAction(string action)
@@ -241,14 +271,17 @@ public sealed class BindingEditViewModel : ObservableObject
             return i < 0 ? (body.Trim(), "") : (body[..i].Trim(), body[(i + 1)..].Trim());
         }
 
+        _name = _value = "";
         switch (prefix)
         {
+            case "ESPERA": _target = ActionTarget.Wait; _value = body.Trim(); break;
             case "B": _target = ActionTarget.Cabin; (_name, _value) = SplitAt('='); break;
             case "K": _target = ActionTarget.Event; (_name, _value) = SplitAt('='); break;
             case "L": _target = ActionTarget.Variable; (_name, _value) = SplitAt('='); break;
             case "A": _target = ActionTarget.SimVar; (_name, _value) = SplitAt('='); break;
             case "KEY": _target = ActionTarget.Key; _name = body.Trim(); break;
             case "D": _target = ActionTarget.Dcs; (_name, _value) = SplitAt(' '); break;
+            case "VOZ" when body.Trim().Equals("escuchar", StringComparison.OrdinalIgnoreCase): _target = ActionTarget.Listen; break;
             default: _target = ActionTarget.Text; _name = a; break;
         }
     }
@@ -258,8 +291,15 @@ public sealed class BindingEditViewModel : ObservableObject
 
     private void OnActionChanged()
     {
-        Raise(nameof(Action)); Raise(nameof(AutoDescription)); Raise(nameof(Description));
+        Actions.Selected.Text = Action;
+        Raise(nameof(Action));
+        RaiseActionText();
         OnChanged();
+    }
+
+    private void RaiseActionText()
+    {
+        Raise(nameof(ActionText)); Raise(nameof(AutoDescription)); Raise(nameof(Description));
     }
 
     private void OnChanged() => Changed?.Invoke();

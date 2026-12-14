@@ -1,0 +1,121 @@
+<UserControl x:Class="RigControl.Views.VoiceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:RigControl.ViewModels"
+             xmlns:voice="clr-namespace:RigControl.Core.Voice;assembly=RigControl.Core">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="3*" />
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.ColumnSpan="3" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="VoiceAttack reconoce las frases y RigControl las convierte en órdenes para DCS, MSFS o IL-2, con las mismas acciones y condiciones que los botones. Las frases se escriben en Perfiles › Editar › Voz; si cambias alguna frase, hay que volver a instalar. Al volar, VoiceAttack cambia solo al perfil del avión." />
+
+        <!-- Estado -->
+        <Border Grid.Row="1" Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="ESTADO" Style="{StaticResource CardTitle}" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button Content="Instalar en VoiceAttack" Click="Install_Click" IsEnabled="{Binding CanInstall}" HorizontalAlignment="Stretch"
+                            Background="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" Foreground="White"
+                            ToolTip="Copia el complemento y los perfiles de voz en la carpeta de VoiceAttack (pide permiso de administrador). No cambia tus otros perfiles ni sus opciones." />
+                    <Button Content="Añadir VoiceAttack a los hangares" Click="AddToHangars_Click" IsEnabled="{Binding CanAddToHangars}"
+                            HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                            ToolTip="Añade el paso «VoiceAttack» antes del simulador en cada hangar que aún no lo tenga" />
+                    <Button Content="Abrir la carpeta con los perfiles .vap" Click="OpenFolder_Click" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                            ToolTip="Por si prefieres importarlos a mano desde VoiceAttack" />
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Checks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type voice:VoiceCheck}">
+                                <DockPanel Margin="0,0,0,12">
+                                    <TextBlock DockPanel.Dock="Left" Width="24" FontWeight="Bold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="✓" />
+                                                <Setter Property="Foreground" Value="{StaticResource HudGreenBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Level}" Value="{x:Static voice:VoiceCheckLevel.Warning}">
+                                                        <Setter Property="Text" Value="!" />
+                                                        <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="{x:Static voice:VoiceCheckLevel.Error}">
+                                                        <Setter Property="Text" Value="✕" />
+                                                        <Setter Property="Foreground" Value="#FF6B5E" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Perfiles con voz -->
+        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="ÓRDENES DE VOZ" Style="{StaticResource CardTitle}" />
+                <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}"
+                           Text="Aún no hay ninguna. En Perfiles, edita el de tu avión y añade frases en la pestaña Voz (o pídeselas a la IA con «Generar con IA»)."
+                           Visibility="{Binding NoProfiles, Converter={StaticResource BoolToVisibility}}" />
+                <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}" MaxHeight="190" Margin="0,0,0,8">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:VoiceProfileItem}">
+                            <StackPanel Margin="0,2">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}">
+                                    <Run Text="{Binding File, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding CountText, Mode=OneWay}" /><Run Text=" · en VoiceAttack: " /><Run Text="{Binding VoiceAttackName, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <DataGrid ItemsSource="{Binding Selected.Commands}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                          GridLinesVisibility="None" CanUserReorderColumns="False" BorderThickness="0" FontSize="13"
+                          Visibility="{Binding HasSelected, Converter={StaticResource BoolToVisibility}}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Se dice" Binding="{Binding Say}" Width="3*" />
+                        <DataGridTextColumn Header="Qué hace" Binding="{Binding Description}" Width="3*" />
+                        <DataGridTextColumn Header="Contesta" Binding="{Binding Reply}" Width="2*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Message}" Margin="0,12,0,0" TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

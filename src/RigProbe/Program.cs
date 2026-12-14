@@ -6,6 +6,7 @@ using RigControl.Core.Bindings;
 using RigControl.Core.Hangar;
 using RigControl.Core.Mods;
 using RigControl.Core.Snapshots;
+using RigControl.Core.Voice;
 using RigControl.Core.WinWing;
 using Vortice.DirectInput;
 
@@ -36,6 +37,9 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        // Relanzado como administrador solo para copiar el complemento de VoiceAttack.
+        if (OperatingSystem.IsWindows() && VoiceAttackInstall.RunElevated(args) is { } copied) return copied;
+
         // Core avisa por Log; en consola se imprime tal cual, con la hora delante de cada acción.
         Log.Sink = e => Console.WriteLine(e.Level == LogLevel.Action ? $"{e.Time:HH:mm:ss.fff}  {e.Text}" : e.Text);
 
@@ -82,6 +86,8 @@ internal static class Program
                     return DcsSend(args[2], readOnly: true);
                 DcsWatch(args.Length > 1 && int.TryParse(args[1], out var dsecs) ? dsecs : 15);
                 return 0;
+            case "voz":
+                return OperatingSystem.IsWindows() ? VoiceCommandLine([.. args.Skip(1)]) : 1;
             case "winwing":
                 return WinWingCommand([.. args.Skip(1)]);
             case "ia":
@@ -1227,6 +1233,47 @@ internal static class Program
             _ => "Pantalla del ICP borrada.",
         });
         return 0;
+    }
+
+    /// <summary>voz (estado) | voz instalar | voz escuchar [s] (frases que llegan de VoiceAttack, sin ejecutar nada).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static int VoiceCommandLine(string[] args)
+    {
+        var va = VoiceAttackInstall.Find();
+        var profiles = VoiceAttackInstall.ProfilesWithVoice();
+        switch (args.FirstOrDefault()?.ToLowerInvariant())
+        {
+            case null:
+                foreach (var c in VoiceAttackInstall.Check(va, VoiceAttackInstall.ReadOptions(), VoiceAttackInstall.IsRunning(), profiles.Count,
+                                                           VoiceAttackInstall.HasSpanishRecognizer()))
+                    Console.WriteLine($"{c.Level switch { VoiceCheckLevel.Ok => "OK    ", VoiceCheckLevel.Warning => "AVISO ", _ => "FALTA " }} {c.Title}\n        {c.Detail}");
+                Console.WriteLine();
+                foreach (var p in profiles)
+                {
+                    Console.WriteLine($"{Path.GetFileName(p.SourcePath)} -> perfil de VoiceAttack «{VapFile.Title(p.Name)}»");
+                    foreach (var v in p.Voice)
+                        Console.WriteLine($"  «{v.Key}»  ->  {v.Binding.Description ?? v.Binding.Action}{(v.Reply is null ? "" : $"  · contesta \"{v.Reply.Source}\"")}");
+                }
+                return 0;
+            case "instalar":
+                if (va is null) { Console.WriteLine("VoiceAttack no está instalado."); return 1; }
+                if (va.Install(profiles) is { } error) { Console.WriteLine($"No instalado: {error}"); return 1; }
+                Console.WriteLine($"Instalado: complemento y {profiles.Count} perfil(es) de voz. Cierra y vuelve a abrir VoiceAttack para que los importe.");
+                return 0;
+            case "escuchar":
+                var until = DateTime.Now.AddSeconds(args.Length > 1 && int.TryParse(args[1], out var s) ? s : 30);
+                Console.WriteLine("Esperando a VoiceAttack (no se ejecuta ninguna acción)...");
+                using (var link = new VoiceLink())
+                    while (DateTime.Now < until)
+                    {
+                        while (link.TryReceive(out var m)) Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {m.Verb}: {string.Join(" | ", m.Args)}");
+                        Thread.Sleep(20);
+                    }
+                return 0;
+            default:
+                Console.WriteLine("voz | voz instalar | voz escuchar [segundos]");
+                return 1;
+        }
     }
 
     private static int WinWingCommand(string[] args)

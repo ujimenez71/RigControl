@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Complemento para VoiceAttack 1.x (interfaz de complementos v4, .NET Framework). Pasa a RigControl cada frase
+       reconocida y hace lo que RigControl le pide (cambiar de perfil, hablar, escuchar). Sin referencias a Core:
+       VoiceAttack lo carga dentro de su propio proceso. Core lo lleva incrustado para instalarlo. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>none</DebugType>
+    <!-- El mismo archivo en Debug y en Release (RigControl compara el instalado con el suyo). -->
+    <Optimize>true</Optimize>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <!-- Sin el identificador del commit: si no, cada commit parecería una versión distinta del complemento. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Speech" />
+  </ItemGroup>
+
+</Project>
