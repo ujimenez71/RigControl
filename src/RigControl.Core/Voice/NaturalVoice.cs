@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace RigControl.Core.Voice;
 
@@ -147,7 +148,7 @@ public static class PiperInstall
 /// línea JSON por frase y contesta con la ruta del .wav cuando lo termina. Si RigControl se cierra de golpe, Piper
 /// también acaba, porque se le cierra la entrada. Todo en un hilo propio: Speak solo deja el texto.
 /// </summary>
-public sealed class NaturalVoice : ISpeaker
+public sealed partial class NaturalVoice : ISpeaker
 {
     private const int SynthTimeoutMs = 5000;
 
@@ -204,7 +205,7 @@ public sealed class NaturalVoice : ISpeaker
             {
                 ReadSettings();
                 if (!Usable) { _play(null); say.Fallback(); continue; }
-                var wav = Synthesize(say.Text);
+                var wav = Synthesize(SpellAcronyms(say.Text));
                 lock (_gate) if (_next is not null) continue; // ha llegado otra mientras tanto
                 SetVolume(wav, _settings.Volume);
                 if (!_play(wav)) throw new IOException("no hay salida de audio");
@@ -253,6 +254,27 @@ public sealed class NaturalVoice : ISpeaker
         _piperSpeed = _settings.Speed;
         return _piper;
     }
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])\p{Lu}{2,5}(?!\p{L})")]
+    private static partial Regex AcronymRegex();
+
+    /// <summary>
+    /// Piper lee las siglas como palabras: "APU" -> "A P U", "FM1" -> "F M 1". Se deletrean las de dos o tres letras y
+    /// las más largas sin vocales (CMWS); TADS o FLIR se dicen como palabras. Un texto todo en mayúsculas no son siglas.
+    /// </summary>
+    public static string SpellAcronyms(string text)
+    {
+        if (!text.Any(char.IsLower) && text.Trim().Contains(' ')) return text;
+        return AcronymRegex().Replace(text, m =>
+        {
+            var word = m.Value;
+            if (word == "OK" || word.Length > 3 && word.IndexOfAny(Vowels) >= 0) return word;
+            var digit = m.Index + m.Length < text.Length && char.IsDigit(text[m.Index + m.Length]);
+            return string.Join(' ', word.ToCharArray()) + (digit ? " " : "");
+        });
+    }
+
+    private static readonly char[] Vowels = [.. "AEIOUÁÉÍÓÚÜ"];
 
     private byte[] Synthesize(string text)
     {

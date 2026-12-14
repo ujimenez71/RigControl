@@ -310,6 +310,13 @@ internal static class VoiceTests
         var dir = Path.Combine(Path.GetTempPath(), $"rigcontrol-voz-{Environment.ProcessId}");
         Directory.CreateDirectory(dir);
         var settings = Path.Combine(dir, "voz.json");
+        foreach (var (text, spoken) in new[]
+                 {
+                     ("Arrancando la APU", "Arrancando la A P U"), ("UHF: 305 coma 000", "U H F: 305 coma 000"), ("FM1 y FM uno", "F M 1 y F M uno"),
+                     ("CMWS encendido", "C M W S encendido"), ("TADS y FLIR listos", "TADS y FLIR listos"), ("La A P U ya está", "La A P U ya está"),
+                     ("A las 12, OK", "A las 12, OK"), ("TREN ARRIBA YA", "TREN ARRIBA YA"), ("APU", "A P U"), ("Él está en MSFS.", "Él está en M S F S."),
+                 })
+            check(NaturalVoice.SpellAcronyms(text) == spoken, $"siglas: «{text}» -> «{NaturalVoice.SpellAcronyms(text)}»");
         try
         {
             check(VoiceSettings.Load(settings) == new VoiceSettings(), "voz.json: si falta, lo normal");

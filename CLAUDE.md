@@ -788,10 +788,18 @@ Voz de las respuestas (14/12/2026, petición del usuario: la de Windows, Helena,
 VoiceAttack. Proceso `piper.exe` abierto durante la ejecución (JSON por la entrada, ruta del .wav por la salida; ~0,05 s por frase corta) y PlaySound
 en la salida de audio predeterminada. Descarga con versión y SHA-256 fijados a `%LOCALAPPDATA%\RigControl\piper` (~100 MB: no en %APPDATA%, que
 entra en las instantáneas, ni en el repo; Piper es MIT, espeak-ng GPL-3, la voz CC0). Ajustes `%APPDATA%\RigControl\voz.json` (natural, speed
-0,6..1,6, volume), que valen sin reiniciar la ejecución. Pantalla Voz: tarjeta con Natural / Windows, velocidad, volumen, «Probar» y «Descargar».
+0,6..1,6, volume), que valen sin reiniciar la ejecución. Deletrea sola las siglas (`SpellAcronyms`: 2-3 mayúsculas, o más sin vocales; TADS y FLIR, como palabras).
+Pantalla Voz: tarjeta con Natural / Windows, velocidad, volumen, «Probar» y «Descargar».
 
 Nivel mínimo de reconocimiento (14/12/2026; «apaga el apu» se quedaba en 54 con el 60 de antes): `confidence` en `voz.json` (20..90, 50 de
 serie), deslizador en la pantalla Voz. Va en los .vap y en la huella: al cambiarlo hay que reinstalar y reiniciar VoiceAttack.
+
+George piloto, desde el asiento del CPG (14/12/2026, SIN probar en DCS; copia `ah64d.json.antes-de-copiloto`): 32 frases más; el usuario llama
+«Grogu» a George en las frases. Mismas teclas (W/S/A/D, larga > 0,5 s) y «C» = pedir/ceder los mandos (sin menú). El significado depende del modo
+del menú (GND, FLT, H-B, CMBT), que DCS-BIOS no da: lo elige el usuario («grogu cambia de modo»). Condiciones: `D:SEAT_POSITION=1` y
+`D:EXT_WOW_LEFT` (1 = en el suelo), porque en GND «abajo» apaga motores y «derecha» los pone al ralentí. «grogu derecha/izquierda [larga]» = pulsación
+suelta del menú, en los dos asientos. Fuera a propósito: el modo DEFN (menú con LCTRL+V largo), donde «sube» cambiaría las reglas de
+enfrentamiento hasta FREE FIRE; y enmascararse / posición de combate (Multifunctional Input, sin tecla de serie).
 
 PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
 colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;
