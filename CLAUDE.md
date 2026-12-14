@@ -97,7 +97,7 @@ comprobar un perfil o saber qué control es cada interruptor; con `run` a la vez
 `mods` (estado de cada biblioteca), `mods <conjunto> [--dry]`, `mods importar <biblioteca> [--dry]`,
 `instantaneas` (grupos e instantáneas numeradas), `instantaneas crear <grupo|todo> [nombre]`,
 `instantaneas comparar <grupo> <n>`, `instantaneas restaurar <grupo> <n>` (pide confirmación),
-`voz` (estado de VoiceAttack y frases) / `voz instalar` / `voz escuchar [s]` (lo que llega de VoiceAttack, sin ejecutar nada), `ia` (generar perfiles con Claude, ver "Generar perfiles con IA"), `hoja <perfil> [--pdf]` (hoja de mandos, ver abajo), `graficos` / `graficos actual dcs|msfs|il2 [--monitor]` / `graficos guardar dcs|msfs|il2 <nombre> [--monitor]` / `graficos comparar|aplicar <nombre> [--dry]` (perfiles gráficos, ver abajo), `graficos vuelos` (sesiones del visor según Pimax).
+`voz` (estado de VoiceAttack y frases) / `voz instalar` / `voz natural` (descarga Piper) / `voz decir "texto"` / `voz escuchar [s]` (lo que llega de VoiceAttack, sin ejecutar nada), `ia` (generar perfiles con Claude, ver "Generar perfiles con IA"), `hoja <perfil> [--pdf]` (hoja de mandos, ver abajo), `graficos` / `graficos actual dcs|msfs|il2 [--monitor]` / `graficos guardar dcs|msfs|il2 <nombre> [--monitor]` / `graficos comparar|aplicar <nombre> [--dry]` (perfiles gráficos, ver abajo), `graficos vuelos` (sesiones del visor según Pimax).
 - Fase 5, App Hangar (08/11/2026; escenarios con host falso + ping real, pantalla comprobada fuera de
   pantalla; ✅ verificado por el usuario con los programas reales: ningún paso en rojo, MSFS arranca,
   HapticSeat aparece en la bandeja y SimAppPro abre sin aviso de UAC): `Core/Hangar/`
@@ -781,6 +781,14 @@ Frases de George (14/12/2026, SIN probar en DCS): 12 en `ah64d.json` (copia `ah6
 (DCS-BIOS da el asiento: 0 piloto, 1 CPG; de CPG, George pilota y esas teclas harían otra cosa). RigControl no sabe si el menú está abierto, ni el
 arma, ni si hay lista. Fuera a propósito: «Multifunctional Input» (consiente el disparo; sin tecla de serie) y W larga (con un blanco seguido
 y arma asignada alterna HOLD FIRE / FREE FIRE; en las listas es zoom).
+
+Voz de las respuestas (14/12/2026, petición del usuario: la de Windows, Helena, le sonaba artificial; eligió davefx entre 6 muestras; escenarios en
+`VoiceTests` con Piper de verdad sin sonido, pantalla comprobada fuera de pantalla; SIN probar en vuelo): `NaturalVoice` (Core/Voice) = Piper
+2023.11.14-2 + `es_ES-davefx-medium`, sin conexión. La dice RigControl, no el complemento (que no cambia); si falta o falla, contesta Helena por
+VoiceAttack. Proceso `piper.exe` abierto durante la ejecución (JSON por la entrada, ruta del .wav por la salida; ~0,05 s por frase corta) y PlaySound
+en la salida de audio predeterminada. Descarga con versión y SHA-256 fijados a `%LOCALAPPDATA%\RigControl\piper` (~100 MB: no en %APPDATA%, que
+entra en las instantáneas, ni en el repo; Piper es MIT, espeak-ng GPL-3, la voz CC0). Ajustes `%APPDATA%\RigControl\voz.json` (natural, speed
+0,6..1,6, volume), que valen sin reiniciar la ejecución. Pantalla Voz: tarjeta con Natural / Windows, velocidad, volumen, «Probar» y «Descargar».
 
 PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
 colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;

@@ -26,6 +26,70 @@ public sealed class VoiceViewModel : ObservableObject
     private string _profilesKey = "";
     private VoiceProfileItem? _selected;
 
+    // ------------------------------------------------------------ voz de las respuestas
+
+    private VoiceSettings _voice = VoiceSettings.Load();
+    private NaturalVoice? _speaker;
+    private bool _isDownloading;
+    private string _voiceMessage = "";
+
+    public bool VoiceInstalled => PiperInstall.IsInstalled();
+    public bool VoiceMissing => !VoiceInstalled;
+    public bool CanDownload => !_isDownloading;
+
+    public bool NaturalVoice { get => _voice.Natural; set => SaveVoice(_voice with { Natural = value }); }
+    public bool WindowsVoice { get => !_voice.Natural; set => SaveVoice(_voice with { Natural = !value }); }
+    public bool CanTestVoice => VoiceInstalled && _voice.Natural;
+
+    /// <summary>En %, como se enseña.</summary>
+    public double VoiceSpeed { get => Math.Round(_voice.Speed * 100); set => SaveVoice(_voice with { Speed = Math.Round(value) / 100 }); }
+    public double VoiceVolume { get => _voice.Volume; set => SaveVoice(_voice with { Volume = (int)Math.Round(value) }); }
+
+    public string VoiceMessage { get => _voiceMessage; private set => Set(ref _voiceMessage, value); }
+
+    private void SaveVoice(VoiceSettings value)
+    {
+        if (value == _voice) return;
+        _voice = value;
+        RaiseVoice();
+        try { value.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { VoiceMessage = $"No se ha guardado: {ex.Message}"; }
+    }
+
+    private void RaiseVoice()
+    {
+        foreach (var p in new[] { nameof(VoiceInstalled), nameof(VoiceMissing), nameof(CanDownload), nameof(NaturalVoice), nameof(WindowsVoice),
+                                  nameof(CanTestVoice), nameof(VoiceSpeed), nameof(VoiceVolume) })
+            Raise(p);
+    }
+
+    public void TestVoice()
+    {
+        VoiceMessage = "";
+        _speaker ??= new NaturalVoice();
+        var ui = Dispatcher.CurrentDispatcher;
+        _speaker.Speak("Puertas cerradas. 60 bengalas y 30 de chaf.",
+                       () => ui.BeginInvoke(() => VoiceMessage = "No se ha podido usar la voz natural: mira el registro de Ejecución."));
+    }
+
+    public async Task DownloadVoiceAsync()
+    {
+        if (_isDownloading) return;
+        _isDownloading = true;
+        RaiseVoice();
+        try
+        {
+            await PiperInstall.InstallAsync(new Progress<double>(p => { if (_isDownloading) VoiceMessage = $"Descargando… {p:P0}"; }));
+            VoiceMessage = "Descargada. Pulsa «Probar» para oírla.";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            VoiceMessage = $"No se ha descargado. {ex.Message}";
+        }
+        finally { _isDownloading = false; }
+        RaiseVoice();
+    }
+
     public VoiceViewModel() => _timer.Tick += async (_, _) => await RefreshAsync();
 
     public ObservableCollection<VoiceCheck> Checks { get; } = [];
@@ -47,8 +111,17 @@ public sealed class VoiceViewModel : ObservableObject
 
     public void SetVisible(bool visible)
     {
-        if (visible) { _timer.Start(); _ = RefreshAsync(); }
-        else _timer.Stop();
+        if (visible)
+        {
+            _voice = VoiceSettings.Load(); // por si se ha tocado a mano
+            RaiseVoice();
+            _timer.Start();
+            _ = RefreshAsync();
+            return;
+        }
+        _timer.Stop();
+        // La de «Probar» solo hace falta aquí: fuera de la pantalla no se deja Piper cargado (unos 100 MB).
+        if (_speaker is { } s) { _speaker = null; _ = Task.Run(s.Dispose); }
     }
 
     /// <summary>Fuera del hilo de la interfaz: registro, procesos y lectura de todos los perfiles.</summary>

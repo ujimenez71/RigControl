@@ -79,7 +79,7 @@ public sealed class RunSession : IDisposable
 
         using var di = DInput.DirectInput8Create();
         using var keyboard = new KeyboardOutput();
-        using var voice = new VoiceOutput(new VoiceLink());
+        using var voice = new VoiceOutput(new VoiceLink(), new NaturalVoice());
         using var dispatcher = new ActionDispatcher(keyboard, _sim, _dryRun, _dcs, _il2, voice);
         // Las luces son realimentación local (no envían nada al simulador): funcionan también en simulación.
         using var lights = new BravoLightsOutput();

@@ -1235,7 +1235,7 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>voz (estado) | voz instalar | voz escuchar [s] (frases que llegan de VoiceAttack, sin ejecutar nada).</summary>
+    /// <summary>voz (estado) | voz instalar | voz natural (descarga Piper) | voz decir "texto" | voz escuchar [s] (frases que llegan de VoiceAttack, sin ejecutar nada).</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static int VoiceCommandLine(string[] args)
     {
@@ -1260,6 +1260,26 @@ internal static class Program
                 if (va.Install(profiles) is { } error) { Console.WriteLine($"No instalado: {error}"); return 1; }
                 Console.WriteLine($"Instalado: complemento y {profiles.Count} perfil(es) de voz. Cierra y vuelve a abrir VoiceAttack para que los importe.");
                 return 0;
+            case "natural":
+                if (PiperInstall.IsInstalled()) { Console.WriteLine($"La voz natural ya está en {PiperInstall.DefaultDir}."); return 0; }
+                Console.WriteLine("Descargando Piper y la voz davefx (unos 85 MB)...");
+                try { PiperInstall.InstallAsync().GetAwaiter().GetResult(); }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    Console.WriteLine($"No se ha instalado: {ex.Message}");
+                    return 1;
+                }
+                Console.WriteLine($"Instalada en {PiperInstall.DefaultDir}. Prueba: voz decir \"Puertas cerradas\"");
+                return 0;
+            case "decir" when args.Length > 1:
+                var failed = false;
+                using (var speaker = new NaturalVoice())
+                {
+                    speaker.Speak(string.Join(' ', args[1..]), () => failed = true);
+                    Thread.Sleep(1500 + 90 * args[1..].Sum(a => a.Length + 1)); // al cerrar se corta: se deja acabar
+                }
+                if (failed) Console.WriteLine("No se ha podido usar la voz natural (¿descargada?, ¿elegida en voz.json?).");
+                return failed ? 1 : 0;
             case "escuchar":
                 var until = DateTime.Now.AddSeconds(args.Length > 1 && int.TryParse(args[1], out var s) ? s : 30);
                 Console.WriteLine("Esperando a VoiceAttack (no se ejecuta ninguna acción)...");
@@ -1271,7 +1291,7 @@ internal static class Program
                     }
                 return 0;
             default:
-                Console.WriteLine("voz | voz instalar | voz escuchar [segundos]");
+                Console.WriteLine("voz | voz instalar | voz natural | voz decir \"texto\" | voz escuchar [segundos]");
                 return 1;
         }
     }

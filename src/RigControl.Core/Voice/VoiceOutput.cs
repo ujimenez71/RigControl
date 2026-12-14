@@ -5,9 +5,10 @@ namespace RigControl.Core.Voice;
 
 /// <summary>
 /// La parte de voz de una ejecución: recoge las frases que reconoce VoiceAttack, le pide que cambie a su perfil
-/// cuando cambia el de RigControl y le manda las respuestas habladas. Todo en el hilo del bucle.
+/// cuando cambia el de RigControl y contesta: con la voz natural (speaker) o, si no la hay o falla, con la de Windows
+/// del complemento. Todo en el hilo del bucle.
 /// </summary>
-public sealed class VoiceOutput(IVoiceLink link) : IDisposable
+public sealed class VoiceOutput(IVoiceLink link, ISpeaker? speaker = null) : IDisposable
 {
     public const string NoData = "Sin datos del simulador";
     public const string NotSent = "No se ha podido enviar";
@@ -106,7 +107,7 @@ public sealed class VoiceOutput(IVoiceLink link) : IDisposable
     {
         if (command.Binding.Steps.Length > 0)
         {
-            if (!dispatcher.StartMacro(command.Binding, timeMs)) link.Send("decir", AlreadyRunning);
+            if (!dispatcher.StartMacro(command.Binding, timeMs)) Say(AlreadyRunning);
             return;
         }
         dispatcher.OnAction(command.Binding, ActionPhase.Trigger, timeMs);
@@ -126,11 +127,17 @@ public sealed class VoiceOutput(IVoiceLink link) : IDisposable
         if (failed > 0)
         {
             var total = command.Binding.Steps.Length;
-            link.Send("decir", failed < total ? $"{NotSent} todo: {(failed == 1 ? "ha fallado 1 acción" : $"han fallado {failed} acciones")} de {total}" : NotSent);
+            Say(failed < total ? $"{NotSent} todo: {(failed == 1 ? "ha fallado 1 acción" : $"han fallado {failed} acciones")} de {total}" : NotSent);
             return;
         }
         if (command.Reply is null) return;
-        link.Send("decir", IcpTemplate.RenderText(command.Reply, ctx, Spanish) ?? NoData);
+        Say(IcpTemplate.RenderText(command.Reply, ctx, Spanish) ?? NoData);
+    }
+
+    private void Say(string text)
+    {
+        if (speaker is null) link.Send("decir", text);
+        else speaker.Speak(text, () => link.Send("decir", text));
     }
 
     /// <summary>Botón para hablar: 1 = escuchar, 0 = dejar de escuchar, null = alternar.</summary>
@@ -141,5 +148,9 @@ public sealed class VoiceOutput(IVoiceLink link) : IDisposable
         return true;
     }
 
-    public void Dispose() => link.Dispose();
+    public void Dispose()
+    {
+        speaker?.Dispose(); // antes: puede usar el enlace
+        link.Dispose();
+    }
 }

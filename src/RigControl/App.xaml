@@ -95,6 +95,12 @@
         <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#1A9460" />
         <SolidColorBrush x:Key="ProgressBarForeground" Color="{StaticResource HudGreenColor}" />
         <SolidColorBrush x:Key="ProgressBarIndicatorAnimatedFill" Color="{StaticResource HudGreenColor}" />
+        <SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource HudGreenColor}" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource HudGreenColor}" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource HudGreenColor}" />
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource HudGreenColor}" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{StaticResource HudGreenColor}" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="{StaticResource HudGreenColor}" />
         <!-- Campos de texto con el foco: raya de abajo y selección (salían con el acento de Windows) -->
         <LinearGradientBrush x:Key="TextControlElevationBorderFocusedBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
             <LinearGradientBrush.RelativeTransform>

@@ -110,6 +110,7 @@ internal static class VoiceTests
 
             fails += EngineAndReplies(profile, Check);
             MacroChecks(Check);
+            SpeakerChecks(Check);
             VapChecks(profile, Check);
             LinkChecks(Check);
             InstallChecks(dir, Check);
@@ -301,6 +302,55 @@ internal static class VoiceTests
         d.ProfileLoaded(profile);
         Run(1500);
         check(sim.Sent.SequenceEqual(["LUCES"]) && link.Out.Count == 0 && d.ActiveMacros == 0, "al cambiar de perfil se corta la lista");
+    }
+
+    /// <summary>Voz natural: ajustes, aviso si no está y, si está descargada, una síntesis real sin sonido.</summary>
+    private static void SpeakerChecks(Action<bool, string> check)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"rigcontrol-voz-{Environment.ProcessId}");
+        Directory.CreateDirectory(dir);
+        var settings = Path.Combine(dir, "voz.json");
+        try
+        {
+            check(VoiceSettings.Load(settings) == new VoiceSettings(), "voz.json: si falta, lo normal");
+            new VoiceSettings { Speed = 1.2, Volume = 40 }.Save(settings);
+            check(VoiceSettings.Load(settings) is { Natural: true, Speed: 1.2, Volume: 40 }, "se guarda y se lee");
+            File.WriteAllText(settings, """{ "speed": 99, "volume": -5 }""");
+            check(VoiceSettings.Load(settings) is { Speed: VoiceSettings.MaxSpeed, Volume: 0 }, "valores fuera de rango: al límite");
+            File.WriteAllText(settings, "{ roto");
+            check(VoiceSettings.Load(settings) == new VoiceSettings(), "JSON roto: lo normal");
+
+            using (var done = new ManualResetEventSlim())
+            using (var none = new NaturalVoice(dir, settings, _ => true))
+            {
+                none.Speak("hola", done.Set);
+                check(done.Wait(3000), "sin descargar: contesta la voz de Windows");
+            }
+
+            if (!PiperInstall.IsInstalled()) { Console.WriteLine("--   voz natural sin descargar: no se prueba la síntesis (RigProbe voz natural)"); return; }
+            File.Delete(settings);
+            var wavs = new System.Collections.Concurrent.BlockingCollection<byte[]>();
+            var fallbacks = 0;
+            // Solo se cerrará el Piper de esta prueba, no el de una ejecución de RigControl abierta a la vez.
+            var others = System.Diagnostics.Process.GetProcessesByName("piper").Select(p => p.Id).ToHashSet();
+            using var real = new NaturalVoice(null, settings, w => { if (w is not null) wavs.Add(w); return true; });
+            double Seconds(byte[] w) => (w.Length - 44) / 2.0 / 22050;
+            int Peak(byte[] w) => Enumerable.Range(22, w.Length / 2 - 22).Max(i => Math.Abs((int)BitConverter.ToInt16(w, i * 2)));
+            byte[]? Say(string text) { real.Speak(text, () => Interlocked.Increment(ref fallbacks)); return wavs.TryTake(out var w, 10000) ? w : null; }
+            var normal = Say("Puertas cerradas, señor. \"Uno\"");
+            check(normal is { Length: > 20000 } && Peak(normal) > 5000, $"Piper habla ({(normal is null ? "nada" : $"{Seconds(normal):0.0} s")})");
+            new VoiceSettings { Speed = 1.6, Volume = 20 }.Save(settings);
+            var fast = Say("Puertas cerradas, señor. \"Uno\"");
+            check(normal is not null && fast is not null && Seconds(fast) < Seconds(normal) * 0.85 && Peak(fast) < Peak(normal) / 5,
+                  "velocidad y volumen nuevos, sin reiniciar nada");
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName("piper")) { using (p) if (!others.Contains(p.Id)) p.Kill(); }
+            Thread.Sleep(300);
+            check(Say("Sigo aquí") is not null && fallbacks == 0, "si Piper se cierra, se vuelve a abrir");
+            new VoiceSettings { Natural = false }.Save(settings);
+            real.Speak("hola", () => Interlocked.Increment(ref fallbacks));
+            check(SpinWait.SpinUntil(() => Volatile.Read(ref fallbacks) == 1, 3000), "elegida la de Windows: la usa");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     private static void VapChecks(CompiledProfile profile, Action<bool, string> check)

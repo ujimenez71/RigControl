@@ -26,6 +26,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="2*" />
@@ -116,6 +117,34 @@
             </DockPanel>
         </Border>
 
-        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Message}" Margin="0,12,0,0" TextWrapping="Wrap" />
+        <!-- Voz de las respuestas -->
+        <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Card}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="VOZ DE LAS RESPUESTAS" Style="{StaticResource CardTitle}" />
+                <WrapPanel>
+                    <RadioButton Content="Natural (davefx)" IsChecked="{Binding NaturalVoice}" GroupName="Voz" VerticalAlignment="Center" Margin="0,0,20,0"
+                                 ToolTip="Voz neuronal Piper, sin conexión. La dice RigControl. Si fallara, contesta la de Windows." />
+                    <RadioButton Content="La de Windows" IsChecked="{Binding WindowsVoice}" GroupName="Voz" VerticalAlignment="Center" Margin="0,0,28,0"
+                                 ToolTip="La dice el complemento de VoiceAttack con la voz española de Windows" />
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanTestVoice}" Margin="0,0,20,0">
+                        <TextBlock Text="Velocidad" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Slider Minimum="60" Maximum="160" TickFrequency="5" IsSnapToTickEnabled="True" Width="130" VerticalAlignment="Center"
+                                Value="{Binding VoiceSpeed, Delay=200}" />
+                        <TextBlock Text="{Binding VoiceSpeed, StringFormat={}{0:0} %}" Width="48" VerticalAlignment="Center" Margin="8,0,12,0" />
+                        <TextBlock Text="Volumen" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Slider Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="130" VerticalAlignment="Center"
+                                Value="{Binding VoiceVolume, Delay=200}" />
+                        <TextBlock Text="{Binding VoiceVolume, StringFormat={}{0:0} %}" Width="48" VerticalAlignment="Center" Margin="8,0,12,0" />
+                        <Button Content="Probar" Click="TestVoice_Click" />
+                    </StackPanel>
+                    <Button Content="Descargar la voz (85 MB)" Click="DownloadVoice_Click" IsEnabled="{Binding CanDownload}"
+                            Visibility="{Binding VoiceMissing, Converter={StaticResource BoolToVisibility}}"
+                            ToolTip="Piper y la voz davefx, de GitHub y Hugging Face. Mientras no esté, contesta la de Windows." />
+                    <TextBlock Text="{Binding VoiceMessage}" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource TextMutedBrush}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Text="{Binding Message}" Margin="0,12,0,0" TextWrapping="Wrap" />
     </Grid>
 </UserControl>
