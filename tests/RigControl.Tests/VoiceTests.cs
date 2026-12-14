@@ -317,6 +317,8 @@ internal static class VoiceTests
             check(VoiceSettings.Load(settings) is { Natural: true, Speed: 1.2, Volume: 40 }, "se guarda y se lee");
             File.WriteAllText(settings, """{ "speed": 99, "volume": -5 }""");
             check(VoiceSettings.Load(settings) is { Speed: VoiceSettings.MaxSpeed, Volume: 0 }, "valores fuera de rango: al límite");
+            File.WriteAllText(settings, """{ "confidence": 5 }""");
+            check(VoiceSettings.Load(settings).Confidence == VapFile.MinConfidence && new VoiceSettings().Confidence == 50, "nivel mínimo: 50 de serie y nunca casi cero");
             File.WriteAllText(settings, "{ roto");
             check(VoiceSettings.Load(settings) == new VoiceSettings(), "JSON roto: lo normal");
 
@@ -362,6 +364,10 @@ internal static class VoiceTests
         check((string)a.Element("ActionType")! == "ExternalInvoke" && (string)a.Element("Context")! == VapFile.PluginId.ToString()
               && (string)a.Element("Context4")! == profile.Voice[0].Key, "llama al complemento con la clave de la frase");
         check((string)root.Element("AuthorTag1")! == VapFile.Tag(profile) && (string)root.Element("InternalID")! == VapFile.Id(profile).ToString(), "huella e identificador");
+        var strict = VapFile.Build(profile, 70).Root!;
+        check((string)root.Element("Confidence")! == "50" && (string)strict.Element("Confidence")! == "70" && (string)strict.Element("OverrideConfidence")! == "true"
+              && (string)strict.Element("AuthorTag1")! == VapFile.Tag(profile, 70) && VapFile.Tag(profile, 70) != VapFile.Tag(profile),
+              "nivel mínimo en el perfil; al cambiarlo, la huella avisa de que hay que reinstalar");
         check(XNode.DeepEquals(root, VapFile.Build(profile).Root), "generarlo dos veces da lo mismo");
 
         // Los nombres de los elementos tienen que existir en un perfil exportado por VoiceAttack (si está instalado).

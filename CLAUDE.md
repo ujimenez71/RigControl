@@ -748,7 +748,7 @@ arriba", "when": ..., "desc": ...}`; sintaxis de frases de VoiceAttack (`VoicePh
 sin `{}` ni `*`; máx. 1000). Acción como en un binding (toque) y/o respuesta hablada con los valores del ICP. La misma "say" con otra condición
 = alternar; dos órdenes que comparten una frase = error. Si la acción no sale, contesta «No se ha podido enviar» en vez de confirmar. Acción
 `voz:escuchar` = botón para hablar (hold; con otro gesto alterna; con uno en hold, empieza sin escuchar).
-Cómo va: `VapFile` genera un perfil de VoiceAttack por perfil con voz («RigControl - <nombre>», confianza mínima 60 %) cuyas órdenes solo llaman al
+Cómo va: `VapFile` genera un perfil de VoiceAttack por perfil con voz («RigControl - <nombre>», confianza mínima 50 %) cuyas órdenes solo llaman al
 complemento con la clave de la frase; el complemento la pasa por la tubería `\\.\pipe\RigControl.Voz` (RigControl = servidor, porque
 VoiceAttack suele ir elevado; solo el mismo usuario) y decide `BindingEngine.Say`. Por eso cambiar acciones, condiciones o respuestas NO
 obliga a reinstalar; cambiar frases o el nombre del perfil SÍ (huella en AuthorTag1: avisa si está anticuado). Al cambiar de perfil RigControl
@@ -789,6 +789,9 @@ VoiceAttack. Proceso `piper.exe` abierto durante la ejecución (JSON por la entr
 en la salida de audio predeterminada. Descarga con versión y SHA-256 fijados a `%LOCALAPPDATA%\RigControl\piper` (~100 MB: no en %APPDATA%, que
 entra en las instantáneas, ni en el repo; Piper es MIT, espeak-ng GPL-3, la voz CC0). Ajustes `%APPDATA%\RigControl\voz.json` (natural, speed
 0,6..1,6, volume), que valen sin reiniciar la ejecución. Pantalla Voz: tarjeta con Natural / Windows, velocidad, volumen, «Probar» y «Descargar».
+
+Nivel mínimo de reconocimiento (14/12/2026; «apaga el apu» se quedaba en 54 con el 60 de antes): `confidence` en `voz.json` (20..90, 50 de
+serie), deslizador en la pantalla Voz. Va en los .vap y en la huella: al cambiarlo hay que reinstalar y reiniciar VoiceAttack.
 
 PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
 colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;

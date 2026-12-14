@@ -9,7 +9,7 @@ namespace RigControl.Core.Voice;
 /// <summary>
 /// Genera el perfil de VoiceAttack (.vap) de un perfil de RigControl con "voice": una orden por frase, que solo
 /// llama al complemento de RigControl con la clave de la frase. Qué se hace lo decide RigControl al recibirla: por
-/// eso cambiar acciones, condiciones o respuestas no obliga a reinstalar nada; cambiar frases, sí (ver Tag).
+/// eso cambiar acciones, condiciones o respuestas no obliga a reinstalar nada; cambiar frases o la confianza mínima, sí (ver Tag).
 /// Los elementos y su orden son los de los perfiles que exporta VoiceAttack 1.x.
 /// </summary>
 public static class VapFile
@@ -17,8 +17,10 @@ public static class VapFile
     /// <summary>Identificador del complemento (VA_Id en src/RigControl.VoiceAttack).</summary>
     public static readonly Guid PluginId = new("6f0c2b6e-6a0b-4d0e-9a7e-5d3b1f7c24a1");
 
-    /// <summary>Confianza mínima (%) para aceptar una frase: con 0 cualquier ruido parecido acciona la cabina.</summary>
-    public const int DefaultConfidence = 60;
+    /// <summary>Confianza mínima (%) para aceptar una frase: con 0 cualquier ruido parecido acciona la cabina.
+    /// Se cambia en la pantalla Voz (VoiceSettings); con 60, siglas como «apu» se quedaban a las puertas (54).</summary>
+    public const int DefaultConfidence = 50;
+    public const int MinConfidence = 20, MaxConfidence = 90;
 
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
 
@@ -28,10 +30,10 @@ public static class VapFile
     public static Guid Id(CompiledProfile profile) =>
         StableGuid("perfil:" + (profile.SourcePath is { } p ? Path.GetFileNameWithoutExtension(p) : profile.Name).ToLowerInvariant());
 
-    /// <summary>Huella de lo que VoiceAttack tiene que saber (nombre y frases); va en AuthorTag1.</summary>
-    public static string Tag(CompiledProfile profile)
+    /// <summary>Huella de lo que VoiceAttack tiene que saber (nombre, frases y confianza mínima); va en AuthorTag1.</summary>
+    public static string Tag(CompiledProfile profile, int confidence = DefaultConfidence)
     {
-        var text = profile.Name + "\n" + string.Join("\n", profile.Voice.Select(v => v.Key).Distinct().Order(StringComparer.Ordinal));
+        var text = profile.Name + "\n" + confidence + "\n" + string.Join("\n", profile.Voice.Select(v => v.Key).Distinct().Order(StringComparer.Ordinal));
         return "rigcontrol-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12].ToLowerInvariant();
     }
 
@@ -84,7 +86,7 @@ public static class VapFile
             new XElement("CV", 1),
             new XElement("PD", 0),
             new XElement("PE", 0),
-            new XElement("AuthorTag1", Tag(profile)));
+            new XElement("AuthorTag1", Tag(profile, confidence)));
         return new XDocument(new XDeclaration("1.0", "utf-8", null), root);
     }
 

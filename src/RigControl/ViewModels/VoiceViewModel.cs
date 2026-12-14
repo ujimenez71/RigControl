@@ -45,6 +45,22 @@ public sealed class VoiceViewModel : ObservableObject
     public double VoiceSpeed { get => Math.Round(_voice.Speed * 100); set => SaveVoice(_voice with { Speed = Math.Round(value) / 100 }); }
     public double VoiceVolume { get => _voice.Volume; set => SaveVoice(_voice with { Volume = (int)Math.Round(value) }); }
 
+    public int MinConfidence => VapFile.MinConfidence;
+    public int MaxConfidence => VapFile.MaxConfidence;
+
+    /// <summary>Va dentro de los perfiles de VoiceAttack: no vale hasta reinstalarlos.</summary>
+    public double Confidence
+    {
+        get => _voice.Confidence;
+        set
+        {
+            var v = (int)Math.Round(value);
+            if (v == _voice.Confidence) return;
+            SaveVoice(_voice with { Confidence = v });
+            Message = "Nivel mínimo cambiado: pulsa «Instalar en VoiceAttack» y reinicia VoiceAttack para que valga.";
+        }
+    }
+
     public string VoiceMessage { get => _voiceMessage; private set => Set(ref _voiceMessage, value); }
 
     private void SaveVoice(VoiceSettings value)
@@ -59,7 +75,7 @@ public sealed class VoiceViewModel : ObservableObject
     private void RaiseVoice()
     {
         foreach (var p in new[] { nameof(VoiceInstalled), nameof(VoiceMissing), nameof(CanDownload), nameof(NaturalVoice), nameof(WindowsVoice),
-                                  nameof(CanTestVoice), nameof(VoiceSpeed), nameof(VoiceVolume) })
+                                  nameof(CanTestVoice), nameof(VoiceSpeed), nameof(VoiceVolume), nameof(Confidence) })
             Raise(p);
     }
 

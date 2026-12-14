@@ -15,7 +15,10 @@ public interface ISpeaker : IDisposable
     void Speak(string text, Action fallback);
 }
 
-/// <summary>Cómo suenan las respuestas: %APPDATA%\RigControl\voz.json. Los cambios valen sin reiniciar la ejecución.</summary>
+/// <summary>
+/// Ajustes de la pantalla Voz: %APPDATA%\RigControl\voz.json. Los de las respuestas valen sin reiniciar la ejecución; la
+/// confianza mínima va en los perfiles de VoiceAttack, así que obliga a reinstalarlos.
+/// </summary>
 public sealed record VoiceSettings
 {
     /// <summary>Voz natural (Piper, si está descargada) o la de Windows que usa el complemento de VoiceAttack.</summary>
@@ -26,6 +29,9 @@ public sealed record VoiceSettings
 
     /// <summary>0..100.</summary>
     public int Volume { get; init; } = 100;
+
+    /// <summary>Confianza mínima (%) con la que VoiceAttack acepta una frase.</summary>
+    public int Confidence { get; init; } = VapFile.DefaultConfidence;
 
     public const double MinSpeed = 0.6, MaxSpeed = 1.6;
 
@@ -40,7 +46,8 @@ public sealed record VoiceSettings
         try
         {
             var s = JsonSerializer.Deserialize<VoiceSettings>(File.ReadAllText(path ?? DefaultPath), Json) ?? new();
-            return s with { Speed = double.IsFinite(s.Speed) ? Math.Clamp(s.Speed, MinSpeed, MaxSpeed) : 1, Volume = Math.Clamp(s.Volume, 0, 100) };
+            return s with { Speed = double.IsFinite(s.Speed) ? Math.Clamp(s.Speed, MinSpeed, MaxSpeed) : 1, Volume = Math.Clamp(s.Volume, 0, 100),
+                Confidence = Math.Clamp(s.Confidence, VapFile.MinConfidence, VapFile.MaxConfidence) };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
     }

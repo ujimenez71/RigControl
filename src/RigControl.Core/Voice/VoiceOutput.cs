@@ -8,7 +8,7 @@ namespace RigControl.Core.Voice;
 /// cuando cambia el de RigControl y contesta: con la voz natural (speaker) o, si no la hay o falla, con la de Windows
 /// del complemento. Todo en el hilo del bucle.
 /// </summary>
-public sealed class VoiceOutput(IVoiceLink link, ISpeaker? speaker = null) : IDisposable
+public sealed class VoiceOutput(IVoiceLink link, ISpeaker? speaker = null, Func<int>? confidence = null) : IDisposable
 {
     public const string NoData = "Sin datos del simulador";
     public const string NotSent = "No se ha podido enviar";
@@ -36,7 +36,7 @@ public sealed class VoiceOutput(IVoiceLink link, ISpeaker? speaker = null) : IDi
     public void SetProfile(CompiledProfile profile)
     {
         _profile = profile;
-        _tag = VapFile.Tag(profile);
+        _tag = VapFile.Tag(profile, confidence?.Invoke() ?? VapFile.DefaultConfidence);
         _problem = "";
         if (Active) Log.Info($"Voz: {profile.Voice.Length} orden(es).");
         Announce();
@@ -89,7 +89,7 @@ public sealed class VoiceOutput(IVoiceLink link, ISpeaker? speaker = null) : IDi
         _vaProfile = name;
         if (!Active || _profile is null || !name.Equals(VapFile.Title(_profile.Name), StringComparison.OrdinalIgnoreCase)) return;
         if (tag == _tag) _problem = "";
-        else SetProblem("Las frases han cambiado desde que se instaló el perfil de VoiceAttack: vuelve a instalarlo desde la pantalla Voz.");
+        else SetProblem("Las frases o el nivel mínimo han cambiado desde que se instaló el perfil de VoiceAttack: vuelve a instalarlo desde la pantalla Voz.");
     }
 
     private void SetProblem(string text)

@@ -196,10 +196,11 @@ public sealed class VoiceAttackInstall
         if (profiles.Count == 0) return "Ningún perfil tiene órdenes de voz.";
         Directory.CreateDirectory(StagingDir);
         var package = Path.Combine(StagingDir, PackageFile);
-        File.WriteAllBytes(package, VapFile.Package(profiles));
+        var confidence = VoiceSettings.Load().Confidence;
+        File.WriteAllBytes(package, VapFile.Package(profiles, confidence));
         // También sueltos, por si se prefiere importarlos a mano.
         foreach (var old in Directory.GetFiles(StagingDir, "RigControl - *.vap")) File.Delete(old);
-        foreach (var p in profiles) VapFile.Build(p).Save(Path.Combine(StagingDir, VapFile.FileName(p)));
+        foreach (var p in profiles) VapFile.Build(p, confidence).Save(Path.Combine(StagingDir, VapFile.FileName(p)));
 
         if (PluginInstalled && !PluginUpToDate && IsRunning())
             return "Cierra VoiceAttack: tiene en uso la versión anterior del complemento.";

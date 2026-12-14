@@ -42,6 +42,14 @@
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="ESTADO" Style="{StaticResource CardTitle}" />
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <DockPanel ToolTip="VoiceAttack puntúa de 0 a 100 cuánto se parece lo que oye a cada frase y rechaza lo que no llegue a este nivel">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Confidence, StringFormat={}{0:0}}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Text="Nivel mínimo" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Slider Minimum="{Binding MinConfidence, Mode=OneWay}" Maximum="{Binding MaxConfidence, Mode=OneWay}" TickFrequency="5"
+                                IsSnapToTickEnabled="True" VerticalAlignment="Center" Value="{Binding Confidence, Delay=200}" />
+                    </DockPanel>
+                    <TextBlock Text="Bájalo si rechaza frases bien dichas; súbelo si se disparan solas. Después hay que instalar otra vez."
+                               TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,10" />
                     <Button Content="Instalar en VoiceAttack" Click="Install_Click" IsEnabled="{Binding CanInstall}" HorizontalAlignment="Stretch"
                             Background="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" Foreground="White"
                             ToolTip="Copia el complemento y los perfiles de voz en la carpeta de VoiceAttack (pide permiso de administrador). No cambia tus otros perfiles ni sus opciones." />
