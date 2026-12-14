@@ -57,7 +57,7 @@ namespace RigControl.VoiceAttack
             string spoken = "";
             try { spoken = vaProxy.Utility.ParseTokens("{LASTSPOKENCMD}"); } catch (Exception) { }
             if (!Send("frase", key, spoken))
-                WriteLog("orange", "RigControl no está en ejecución: la orden no se ha enviado.");
+                WriteLog("orange", "Orden no enviada: RigControl no tiene la ejecución iniciada. Pulsa Iniciar en su pantalla Ejecución.");
         }
 
         // ------------------------------------------------------------ conexión
@@ -74,9 +74,9 @@ namespace RigControl.VoiceAttack
                     SendProfile("hola");
                     WriteLog("green", "Conectado con RigControl.");
                     Read(pipe);
-                    WriteLog("blank", "RigControl se ha detenido.");
+                    WriteLog("blank", "RigControl ha detenido la ejecución.");
                 }
-                catch (TimeoutException) { }        // RigControl no está en ejecución
+                catch (TimeoutException) { }        // RigControl cerrado o sin la ejecución iniciada
                 catch (IOException) { }
                 catch (ObjectDisposedException) { } // VoiceAttack se cierra
                 catch (UnauthorizedAccessException) { }
