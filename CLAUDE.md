@@ -774,6 +774,14 @@ batería, APU, luces, rueda de cola, limpiaparabrisas, visión nocturna, avisos,
 DCS-BIOS, SIN probar en DCS. Fuera a propósito: motores, extintores, jettison, zeroize y armado maestro. Las frecuencias se dicen en dos
 trozos («127 coma 500»): con el punto la voz española leería 127500. APU y rueda de cola son pulsadores que alternan: miran su luz antes.
 
+Pulsaciones largas (14/12/2026; escenarios en `VoiceTests`, tecla real F24 a 700 ms comprobada; SIN probar en DCS): `key:W@700` mantiene la tecla
+esos ms (50..10000) en botones (menos hold) y voz; en una lista, el paso siguiente espera a que se suelte. Editor: campo «Valor» de la tecla.
+Frases de George (14/12/2026, SIN probar en DCS): 12 en `ah64d.json` (copia `ah64d.json.antes-de-george`), con las teclas de serie del menú
+(LCTRL+V muestra/oculta; W/S/A/D solo actúan sobre George con el menú abierto; > 0,5 s = pulsación larga) y la condición `D:SEAT_POSITION=0`
+(DCS-BIOS da el asiento: 0 piloto, 1 CPG; de CPG, George pilota y esas teclas harían otra cosa). RigControl no sabe si el menú está abierto, ni el
+arma, ni si hay lista. Fuera a propósito: «Multifunctional Input» (consiente el disparo; sin tecla de serie) y W larga (con un blanco seguido
+y arma asignada alterna HOLD FIRE / FREE FIRE; en las listas es zoom).
+
 PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
 colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;
 3) A: de MSFS; 4) perfil de jet + marcadores del acelerador y los pedales (falta saber el avión). Por comprobar en el rig: freno y JETT

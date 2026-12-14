@@ -184,6 +184,9 @@ public sealed class ProfileCompiler
         if (f.Actions is not null && gesture == Gesture.Hold)
             _errors.Add($"{where}: con \"actions\" no vale \"hold\" (al soltar no habría nada que deshacer); usa \"press\".");
 
+        if (output is { PressMs: > 0 } && gesture == Gesture.Hold)
+            _errors.Add($"{where}: con \"hold\" la tecla dura lo que mantengas el botón; quita \"@{output.PressMs}\" o usa otro gesto.");
+
         if (f.RepeatMs is { } repeat)
         {
             if (gesture != Gesture.Hold)
@@ -234,7 +237,7 @@ public sealed class ProfileCompiler
             var spec = ActionSpec.Parse(text, out var stepError);
             if (stepError is not null) _errors.Add($"{at}: {stepError}");
             else if (spec!.Kind == ActionKind.Listen) _errors.Add($"{at}: \"{text}\" no vale dentro de una lista.");
-            else steps.Add(new MacroStep(spec, text, MacroStep.GapMs));
+            else steps.Add(new MacroStep(spec, text, MacroStep.GapMs + Math.Max(0, spec.PressMs - KeyboardOutput.TapMs))); // el siguiente, con la tecla ya suelta
         }
         if (actions.Count == 0) _errors.Add($"{where}: \"actions\" está vacía.");
         return (new ActionSpec { Kind = ActionKind.Macro }, [.. steps], string.Join("  →  ", actions.Select(a => a?.Trim())));

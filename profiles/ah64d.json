@@ -169,6 +169,18 @@
     {"say":"frecuencia [de;] fm uno","reply":"FM uno: {D:FM1_RADIO|1..2} coma {D:FM1_RADIO|4..6}"},
     {"say":"frecuencia [de;] fm dos","reply":"FM dos: {D:FM2_RADIO|1..2} coma {D:FM2_RADIO|4..6}"},
     {"say":"[pulsa;envía] identificación","action":"D:PLT_COM_IDENT_BTN","reply":"Identificación enviada","desc":"Transpondedor: IDENT"},
-    {"say":"cronómetro","action":"D:PLT_EUFD_STOPWATCH","reply":"Cronómetro","desc":"EUFD: cronómetro, iniciar o parar"}
+    {"say":"cronómetro","action":"D:PLT_EUFD_STOPWATCH","reply":"Cronómetro","desc":"EUFD: cronómetro, iniciar o parar"},
+    {"say":"george;menú de george","when":{"state":"D:SEAT_POSITION=0"},"action":"key:LCTRL+V","desc":"George: Mostrar u ocultar el menú"},
+    {"say":"george busca;george busca blancos","when":{"state":"D:SEAT_POSITION=0"},"action":"key:W","desc":"George: buscar donde miro con el casco"},
+    {"say":"george busca otra vez","when":{"state":"D:SEAT_POSITION=0"},"action":"key:S@700","desc":"George: buscar donde apunta el TADS"},
+    {"say":"george alto;george para;george alto el fuego","when":{"state":"D:SEAT_POSITION=0"},"action":"key:S","desc":"George: dejar lo que hace y centrar el TADS"},
+    {"say":"george cambia de arma;george siguiente arma","when":{"state":"D:SEAT_POSITION=0"},"action":"key:A","desc":"George: siguiente arma (ninguna, cañón, misiles, cohetes)"},
+    {"say":"george láser","when":{"state":"D:SEAT_POSITION=0"},"action":"key:D","desc":"George: encender o apagar el láser (sin arma)"},
+    {"say":"george lista de búsqueda","when":{"state":"D:SEAT_POSITION=0"},"action":"key:A@700","desc":"George: lista de zonas de búsqueda (sin arma)"},
+    {"say":"george lista de puntos","when":{"state":"D:SEAT_POSITION=0"},"action":"key:D@700","desc":"George: lista de puntos del TSD (sin arma)"},
+    {"say":"george anterior;george arriba","when":{"state":"D:SEAT_POSITION=0"},"action":"key:W","desc":"George: anterior de la lista"},
+    {"say":"george siguiente;george abajo","when":{"state":"D:SEAT_POSITION=0"},"action":"key:S","desc":"George: siguiente de la lista"},
+    {"say":"george selecciona;george ese blanco","when":{"state":"D:SEAT_POSITION=0"},"action":"key:D","desc":"George: elegir de la lista (un blanco = seguirlo)"},
+    {"say":"george cierra la lista;george sal de la lista","when":{"state":"D:SEAT_POSITION=0"},"action":"key:A","desc":"George: salir de la lista sin elegir"}
   ]
 }

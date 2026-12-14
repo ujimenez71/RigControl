@@ -66,7 +66,7 @@ public sealed class ActionDispatcher(KeyboardOutput? keyboard, ISimOutput? sim, 
         if (a.Kind == ActionKind.Key && a.Keys is { } keys)
         {
             if (dryRun || keyboard is null) result = "(simulado)";
-            else if (phase == ActionPhase.Trigger) keyboard.Tap(keys, timeMs);
+            else if (phase == ActionPhase.Trigger) keyboard.Tap(keys, timeMs, a.PressMs);
             else if (phase == ActionPhase.Start) keyboard.Down(keys);
             else keyboard.Up(keys);
         }

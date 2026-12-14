@@ -95,7 +95,9 @@ public sealed class BindingEditViewModel : ObservableObject
             else if (wasSequence && !IsSequence && _input.Length == 0 && Steps.Count > 0)
                 _input = Steps[0].Input;
             Raise(nameof(Input)); Raise(nameof(IsSequence)); Raise(nameof(IsNotSequence));
-            Raise(nameof(GestureText)); Raise(nameof(TriggerDetail)); Raise(nameof(ShowRepeat)); OnChanged();
+            Raise(nameof(GestureText)); Raise(nameof(TriggerDetail)); Raise(nameof(ShowRepeat));
+            Raise(nameof(HasValue)); // en un hold, una tecla no lleva duración
+            OnActionChanged();
         }
     }
 
@@ -126,9 +128,9 @@ public sealed class BindingEditViewModel : ObservableObject
         get => _target;
         set
         {
-            var wasWait = _target == ActionTarget.Wait;
+            var hadMs = _target is ActionTarget.Wait or ActionTarget.Key;
             if (!Set(ref _target, value)) return;
-            if (wasWait) Value = ""; // los milisegundos no son un valor para el simulador
+            if (hadMs || value == ActionTarget.Key) Value = ""; // los milisegundos no son un valor para el simulador
             if (value == ActionTarget.Key) Name = ""; // la tecla se captura de nuevo
             if (value == ActionTarget.Wait && !int.TryParse(_value, out _)) Value = "500";
             Raise(nameof(TargetHelp)); Raise(nameof(NameLabel)); Raise(nameof(HasValue)); Raise(nameof(ValueHint));
@@ -147,7 +149,8 @@ public sealed class BindingEditViewModel : ObservableObject
 
     public bool IsKey => _target == ActionTarget.Key;
     public bool IsNotKey => _target is not (ActionTarget.Key or ActionTarget.Listen or ActionTarget.Wait);
-    public bool HasValue => _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar or ActionTarget.Dcs or ActionTarget.Wait;
+    public bool HasValue => _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar or ActionTarget.Dcs or ActionTarget.Wait
+                            || _target == ActionTarget.Key && _gesture != "hold";
     /// <summary>"repeatMs" solo vale en un hold con acción de MSFS.</summary>
     public bool ShowRepeat => !Actions.IsList && _gesture == "hold" && _target is ActionTarget.Cabin or ActionTarget.Event or ActionTarget.Variable or ActionTarget.SimVar;
     public string TargetHelp => Targets.First(t => t.Value == _target).Help;
@@ -172,6 +175,7 @@ public sealed class BindingEditViewModel : ObservableObject
         ActionTarget.Variable => "Valor (obligatorio).",
         ActionTarget.SimVar => "Valor (obligatorio), en las unidades de la variable. Sin unidades = \"Number\".",
         ActionTarget.Dcs => "Valor: vacío = pulsador; INC, DEC, TOGGLE o un número.",
+        ActionTarget.Key => "Milisegundos que se mantiene (vacío = un toque). 700 = pulsación larga.",
         ActionTarget.Wait => $"Milisegundos (500 = medio segundo), hasta {MacroStep.MaxWaitMs}.",
         _ => "",
     };
@@ -183,7 +187,7 @@ public sealed class BindingEditViewModel : ObservableObject
         ActionTarget.Event => "K:" + _name + (_value.Length > 0 ? "=" + _value : ""),
         ActionTarget.Variable => "L:" + _name + "=" + _value,
         ActionTarget.SimVar => "A:" + _name + "=" + _value,
-        ActionTarget.Key => "key:" + _name,
+        ActionTarget.Key => "key:" + _name + (_value.Length > 0 && _gesture != "hold" ? "@" + _value : ""),
         ActionTarget.Dcs => "D:" + _name + (_value.Length > 0 ? " " + _value : ""),
         ActionTarget.Listen => "voz:escuchar",
         ActionTarget.Wait => MacroStep.WaitPrefix + _value,
@@ -279,7 +283,7 @@ public sealed class BindingEditViewModel : ObservableObject
             case "K": _target = ActionTarget.Event; (_name, _value) = SplitAt('='); break;
             case "L": _target = ActionTarget.Variable; (_name, _value) = SplitAt('='); break;
             case "A": _target = ActionTarget.SimVar; (_name, _value) = SplitAt('='); break;
-            case "KEY": _target = ActionTarget.Key; _name = body.Trim(); break;
+            case "KEY": _target = ActionTarget.Key; (_name, _value) = SplitAt('@'); break;
             case "D": _target = ActionTarget.Dcs; (_name, _value) = SplitAt(' '); break;
             case "VOZ" when body.Trim().Equals("escuchar", StringComparison.OrdinalIgnoreCase): _target = ActionTarget.Listen; break;
             default: _target = ActionTarget.Text; _name = a; break;

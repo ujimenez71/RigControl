@@ -185,7 +185,11 @@ public static class ActionDescriber
             case "VOZ":
                 return "Hablar a VoiceAttack (escuchar)";
             case "KEY":
-                return $"Tecla {text[(colon + 1)..].Trim()}";
+            {
+                var body = text[(colon + 1)..].Trim();
+                var at = body.LastIndexOf('@');
+                return at < 0 ? $"Tecla {body}" : $"Tecla {body[..at]} mantenida {body[(at + 1)..]} ms";
+            }
             case "D":
             {
                 var parts = text[(colon + 1)..].Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);

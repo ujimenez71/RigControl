@@ -215,6 +215,14 @@ internal static class VoiceTests
         Bad("\"gesture\":\"press\",\"actions\":[\"espera:5\",\"K:A\"]", "empezar por una espera", "empezar esperando");
         Bad("\"gesture\":\"press\",\"actions\":[\"K:A\",\"voz:escuchar\"]", "dentro de una lista", "voz:escuchar en una lista");
 
+        Bad("\"gesture\":\"press\",\"action\":\"key:W@20\"", "tras la @", "pulsación demasiado corta");
+        Bad("\"gesture\":\"press\",\"action\":\"key:W@\"", "tras la @", "pulsación sin milisegundos");
+        Bad("\"gesture\":\"hold\",\"action\":\"key:W@700\"", "con \"hold\"", "pulsación larga en un hold");
+        var longKey = ProfileCompiler.Compile(ProfileFile.Parse("""{ "devices": { "y": "294B:1900" }, "bindings": [ {"input":"y:b1","gesture":"press","actions":["key:W@700","espera:100","key:S"]} ] }""")).Profile;
+        check(longKey?.Bindings[0].Steps is [{ Output.PressMs: 700, WaitMs: 850 }, { Output.PressMs: 0, WaitMs: MacroStep.GapMs }],
+              "tras una pulsación larga, la acción siguiente espera a que se suelte la tecla");
+        check(ActionDescriber.Describe("key:W@700") == "Tecla W mantenida 700 ms", "se describe como pulsación larga");
+
         var file = ProfileFile.Parse(json);
         var (profile, errors) = ProfileCompiler.Compile(file);
         check(profile is not null, $"compila listas en botones y voz {string.Join(" | ", errors)}");

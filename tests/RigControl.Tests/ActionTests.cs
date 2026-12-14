@@ -39,6 +39,7 @@ internal static class ActionTests
         Good("key:G", ActionKind.Key, keys: "G");
         Good("key:ctrl+shift+g", ActionKind.Key, keys: "CTRL+SHIFT+G");
         Good("key:F12", ActionKind.Key, keys: "F12");
+        Good("key:LCTRL+V@700", ActionKind.Key, keys: "LCTRL+V");
         Good("key:RALT+UP", ActionKind.Key, keys: "RALT+UP");
         Good("key:NUM+", ActionKind.Key, keys: "NUM+");
         Good("key:CTRL+NUM+", ActionKind.Key, keys: "CTRL+NUM+");

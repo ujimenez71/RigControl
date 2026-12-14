@@ -14,6 +14,7 @@ public enum ActionKind { Print, SimEvent, InputEvent, LVar, Key, DcsBios, AVar, 
 ///                                              (unidades opcionales, "Number" por defecto; valor obligatorio;
 ///                                              solo las que el SDK marca como "settable")
 ///   "key:CTRL+SHIFT+G"                      -> teclado con SendInput (respaldo)
+///   "key:W@700"                             -> pulsación larga: la tecla se mantiene 700 ms (no en un hold)
 ///   "D:UFC_1", "D:MASTER_ARM_SW 1", "D:HDG_KNOB INC" -> DCS por DCS-BIOS. Sin valor = pulsador:
 ///                                              1 al pulsar y 0 al soltar (en un toque, 0 a los 50 ms)
 ///   "voz:escuchar"                          -> VoiceAttack escucha mientras se mantiene (hold) o alterna (los demás gestos)
@@ -31,6 +32,9 @@ public sealed class ActionSpec
     public bool HasValue { get; init; }
 
     public KeyChord? Keys { get; init; }
+
+    /// <summary>Solo en key:: cuánto dura la pulsación ("@ms"); 0 = un toque normal.</summary>
+    public int PressMs { get; init; }
 
     /// <summary>Solo en A:: unidades de SimConnect ("percent", "bool", "feet"...; "Number" si no se dan).</summary>
     public string Unit { get; init; } = "";
@@ -119,8 +123,20 @@ public sealed class ActionSpec
 
         if (t.StartsWith("key:", StringComparison.OrdinalIgnoreCase))
         {
-            var chord = KeyChord.Parse(t[4..], out error);
-            return chord is null ? null : new ActionSpec { Kind = ActionKind.Key, Keys = chord };
+            var keyText = t[4..];
+            var press = 0;
+            var at = keyText.LastIndexOf('@');
+            if (at >= 0)
+            {
+                if (!int.TryParse(keyText[(at + 1)..], out press) || press is < KeyboardOutput.TapMs or > KeyboardOutput.MaxPressMs)
+                {
+                    error = $"acción \"{text}\": tras la @ van los milisegundos que dura la pulsación, de {KeyboardOutput.TapMs} a {KeyboardOutput.MaxPressMs} (p. ej. \"key:W@700\").";
+                    return null;
+                }
+                keyText = keyText[..at];
+            }
+            var chord = KeyChord.Parse(keyText, out error);
+            return chord is null ? null : new ActionSpec { Kind = ActionKind.Key, Keys = chord, PressMs = press };
         }
 
         if (t.Length >= 2 && t[1] == ':' && char.ToUpperInvariant(t[0]) == 'D')

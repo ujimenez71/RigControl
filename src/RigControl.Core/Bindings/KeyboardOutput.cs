@@ -12,6 +12,9 @@ public sealed class KeyboardOutput : IDisposable
     /// <summary>Lo que dura pulsada una tecla en un toque: con 0 ms los simuladores pueden no verla.</summary>
     public const int TapMs = 50;
 
+    /// <summary>Lo máximo que puede durar una pulsación larga ("key:W@700").</summary>
+    public const int MaxPressMs = 10000;
+
     private const int MaxPending = 64;
 
     // Índice: scancode | 0x100 si es extendida.
@@ -21,15 +24,15 @@ public sealed class KeyboardOutput : IDisposable
     private readonly KeyChord?[] _pendingChord = new KeyChord?[MaxPending];
     private readonly long[] _pendingAt = new long[MaxPending];
 
-    /// <summary>Pulsa ahora y suelta a los TapMs (en Tick).</summary>
-    public void Tap(KeyChord chord, long timeMs)
+    /// <summary>Pulsa ahora y suelta a los TapMs, o a los pressMs en una pulsación larga (en Tick).</summary>
+    public void Tap(KeyChord chord, long timeMs, int pressMs = 0)
     {
         Down(chord);
         for (var i = 0; i < MaxPending; i++)
         {
             if (_pendingChord[i] is not null) continue;
             _pendingChord[i] = chord;
-            _pendingAt[i] = timeMs + TapMs;
+            _pendingAt[i] = timeMs + Math.Max(pressMs, TapMs);
             return;
         }
         Up(chord); // cola llena (no debería pasar): mejor un toque corto que una tecla enganchada

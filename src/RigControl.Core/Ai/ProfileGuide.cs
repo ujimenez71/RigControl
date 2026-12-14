@@ -107,6 +107,7 @@ No puede haber dos bindings con el mismo disparador (entrada + gesto) y la misma
   "A:VARIABLE[, unidades]=valor" (escribe una variable de simulación; solo las "settable" del SDK, p. ej.
   "A:GENERAL ENG THROTTLE LEVER POSITION:1, percent=50"; prefiere B: o K: si existen).
 - Teclado: "key:CTRL+SHIFT+G" (va a la ventana con el foco; con "hold" se mantiene la tecla).
+  Pulsación larga con los demás gestos y en voz: "key:W@700" la mantiene 700 ms.
 - "voz:escuchar": botón para hablar a VoiceAttack (con "hold", escucha mientras se mantiene).
 - Sin prefijo: solo se escribe en el registro (no hace nada).
 - Varias acciones en orden: en vez de "action", "actions":["D:BATT_SW 1","espera:500","D:APU_BTN"]. Entre dos
