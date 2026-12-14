@@ -740,8 +740,9 @@ Siguiente: probarlo de verdad; luego `graficos optimizar` (varias configuracione
 medir en vuelos reales (y MSFS por SimConnect).
 
 Voz con VoiceAttack (14/12/2026; escenarios en `VoiceTests` con tubería real e instalación en carpeta temporal; complemento probado dentro de
-.NET Framework con un VoiceAttack falso contra RigProbe; pantallas comprobadas fuera de pantalla; SIN probar aún con VoiceAttack de verdad:
-falta instalar, ver que importa los perfiles y volar). Decisiones del usuario: las frases van en los perfiles de RigControl, y VAICOM ya no lo usa
+.NET Framework con un VoiceAttack falso contra RigProbe; pantallas comprobadas fuera de pantalla; ✅ verificado por el usuario con
+VoiceAttack 1.16 el 14/12/2026: instalar, importar el perfil, conectar y «abre la puerta» del AH-64D, que abre la puerta. El complemento solo
+conecta con la ejecución INICIADA, no basta con tener la app abierta). Decisiones del usuario: las frases van en los perfiles de RigControl, y VAICOM ya no lo usa
 (se ignora, sin desinstalar nada). `"voice"` en el perfil: `{"say": "tren arriba; [sube;recoge] el tren", "action": "K:GEAR_UP", "reply": "Tren
 arriba", "when": ..., "desc": ...}`; sintaxis de frases de VoiceAttack (`VoicePhrases`: `;` alternativas, `[a;b]`, `[a;]` opcional, `[1..9]`;
 sin `{}` ni `*`; máx. 1000). Acción como en un binding (toque) y/o respuesta hablada con los valores del ICP. La misma "say" con otra condición
@@ -759,14 +760,19 @@ Instalar (`VoiceAttackInstall`): copia la DLL a `C:\Program Files\VoiceAttack\Ap
 App: pantalla Voz (estado, instalar, añadir el paso a los hangares antes del simulador), pestaña «Voz» en el editor y en Perfiles, tarjeta en
 Ejecución (conexión, última frase, avisos); también en la hoja de mandos y en la generación con IA. En IL-2 la voz solo puede enviar `key:`.
 
-Listas de acciones (14/12/2026, petición del usuario; escenarios en `VoiceTests`, editor comprobado fuera de pantalla; SIN probar con un
-simulador): `"actions": ["D:BATT 1", "espera:500", "D:APU 1"]` en lugar de `"action"`, en botones (todos los gestos menos hold) y en voz, sin
+Listas de acciones (14/12/2026, petición del usuario; escenarios en `VoiceTests`, editor comprobado fuera de pantalla; ✅ la de «abre la puerta»,
+dos acciones con espera, usada por el usuario el 14/12/2026; en botones, sin probar): `"actions": ["D:BATT 1", "espera:500", "D:APU 1"]` en lugar de `"action"`, en botones (todos los gestos menos hold) y en voz, sin
 límite de acciones. Entre dos acciones siempre 100 ms (`MacroStep.GapMs`: un toque dura 50 y dos teclas seguidas se mezclarían); `espera:ms`
 (1..30000) añade más. Las ejecuta `ActionDispatcher` desde Tick (hasta 8 listas a la vez): si un paso falla sigue con los demás y avisa; repetirla
 a medias no la reinicia; cambiar o recargar el perfil la corta. En voz contesta al TERMINAR («ha fallado 1 acción de 5» si algo no salió; a
 medias, «Ya está en marcha»). Las condiciones se miran solo al empezar. Editor: lista con ↑ ↓ ✕, «＋ Otra acción» y «＋ Espera»
 (`ActionListViewModel`, común a botones y voz); el panel edita la elegida. `CompiledProfile.AllActions()` = todo lo que hay que registrar
 en SimConnect (antes solo los botones: un K:/L:/A: que solo estuviera en la voz no se habría enviado).
+
+Frases del AH-64D (14/12/2026): 42 órdenes en `ah64d.json` (activo y repo; copia previa `ah64d.json.antes-de-voz`): puertas (✅, del usuario),
+batería, APU, luces, rueda de cola, limpiaparabrisas, visión nocturna, avisos, CMWS, radios y consultas. Las 40 nuevas, solo validadas contra
+DCS-BIOS, SIN probar en DCS. Fuera a propósito: motores, extintores, jettison, zeroize y armado maestro. Las frecuencias se dicen en dos
+trozos («127 coma 500»): con el punto la voz española leería 127500. APU y rueda de cola son pulsadores que alternan: miran su luz antes.
 
 PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
 colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;
