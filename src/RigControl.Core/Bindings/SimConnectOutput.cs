@@ -184,7 +184,7 @@ public sealed class SimConnectOutput : ISimOutput, IDisposable
         _eventIds.Clear();
         _lvarDefs.Clear();
         _avarDefs.Clear();
-        _registrations.Clear();
+        _registrations.Clear(); _warnedRegistrations.Clear();
         _rejected.Clear();
         _inputEvents.Clear();
         _watchIndex.Clear();
@@ -272,7 +272,7 @@ public sealed class SimConnectOutput : ISimOutput, IDisposable
             Remember($"{vars[i]} (luces)");
             SimConnect_RequestDataOnSimObject(_handle, id, id, 0 /* avión del usuario */,
                 3 /* PERIOD_SIM_FRAME */, 1 /* FLAG_CHANGED */, 0, 0, 0);
-            Remember($"{vars[i]} (luces)");
+            Remember($"{vars[i]} (luces, petición)");
             _watchIndex[id] = i;
         }
     }
@@ -403,6 +403,9 @@ public sealed class SimConnectOutput : ISimOutput, IDisposable
             for (var i = 0; i < SentRing; i++)
                 if (_sentIds[i] == sendId && _sentActions[i] is { } a)
                     what = Label(a);
+        // La petición de una luz sobre una definición que MSFS ya rechazó da la excepción 3 (id no reconocido):
+        // es consecuencia del aviso de la definición, no se repite.
+        if (code == 3 && what?.EndsWith("(luces, petición)") == true) return;
         var isAVar = what?.StartsWith("A:") == true;
 
         var reason = code switch
@@ -417,8 +420,15 @@ public sealed class SimConnectOutput : ISimOutput, IDisposable
             43 => "el avión no aceptó el InputEvent",
             _ => $"excepción {code}",
         };
-        Log.Warning($"SimConnect: {what ?? $"paquete {sendId}"}: {reason}.");
+        // Una misma variable puede registrarse como luz y como acción: un solo aviso por variable y motivo.
+        var message = $"{what ?? $"paquete {sendId}"}: {reason}";
+        if (what is not null && _warnedRegistrations.Add($"{what.Replace(" (luces, petición)", "").Replace(" (luces)", "")}|{reason}"))
+            Log.Warning($"SimConnect: {message}.");
+        else if (what is null)
+            Log.Warning($"SimConnect: {message}.");
     }
+
+    private readonly HashSet<string> _warnedRegistrations = [];
 
     // --------------------------------------------------------- P/Invoke
 

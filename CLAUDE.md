@@ -525,7 +525,7 @@ comprobar un perfil o saber qué control es cada interruptor; con `run` a la vez
    dispositivo; Conflict Guard (detectar bindings duplicados)
 3. ✅ Salidas: SimConnect para MSFS 2024 (eventos K:, L:, A:, B:), detección del avión y cambio
    automático de perfil; teclado con SendInput como respaldo; hold con repetición (`repeatMs`).
-   Escribir A: (22/11/2026, escenarios del parser y editor; SIN probar aún con MSFS): `A:NOMBRE[:índice][, unidades]=valor`
+   Escribir A: (22/11/2026, escenarios del parser y editor; ✅ verificado con MSFS 2024 y el Bonanza el 28/12/2026: flaps con `number` y `bool` escriben y se leen de vuelta, `TOTAL WEIGHT` avisa de solo lectura, nombre o unidades inválidos avisan y no envían; `AIRSPEED TRUE/INDICATED` no avisan y MSFS las recalcula, así que la lectura posterior no prueba nada; un solo aviso por variable y motivo): `A:NOMBRE[:índice][, unidades]=valor`
    (unidades "Number" por defecto, valor obligatorio; `ActionKind.AVar`, una definición por variable+unidades y
    SetDataOnSimObject como las L:). Solo cambian algo las "settable" del SDK; las excepciones 20/25/28 de una A: se
    explican (solo lectura, unidades). Editor: destino «MSFS (variable de simulación)» con sugerencias
@@ -803,11 +803,11 @@ enfrentamiento hasta FREE FIRE; y enmascararse / posición de combate (Multifunc
 
 PARA SEGUIR (apuntado el 07/12/2026): 1) Apache, botones que hacen dos cosas a la vez: Moza b5 (George en DCS + RTS en el perfil) y
 colectivo b3-b6 (zoom del TADS en el CPG + FCR Scan Size del piloto; mirar si DCS-BIOS da el asiento); 2) IL-2 con una misión real;
-3) A: de MSFS; 4) perfil de jet + marcadores del acelerador y los pedales (falta saber el avión). Por comprobar en el rig: freno y JETT
+3) (✅ A: de MSFS probadas el 28/12/2026); 4) perfil de jet + marcadores del acelerador y los pedales (falta saber el avión). Por comprobar en el rig: freno y JETT
 del PTO 2 solo con DCS, y hacia dónde se encienden los marcadores de los hats del Moza.
 
 Otros pendientes (02/11/2026): (el Bravo NO se usará con DCS, decisión del usuario del 04/11/2026:
-no hace falta probar luces `D:` en él; la función sigue disponible); probar las A: con MSFS; perfil de jet (el usuario NO tiene el F-15E aunque su carpeta está en `Mods\aircraft`). (✅ El Yoke y el Bravo vuelven a detectarse: `list` y `catalog`
+no hace falta probar luces `D:` en él; la función sigue disponible); perfil de jet (el usuario NO tiene el F-15E aunque su carpeta está en `Mods\aircraft`). (✅ El Yoke y el Bravo vuelven a detectarse: `list` y `catalog`
 el 13/11/2026, los 10 dispositivos conectados con sus claves de siempre.)
 
 ## Convenciones
