@@ -96,10 +96,16 @@ public sealed class IcpTextOutput : IDisposable
         if (_screen is not null) return _screen;
         if (timeMs < _nextOpen) return null;
         _nextOpen = timeMs + RetryMs;
-        _screen = _open();
+        try { _screen = _open(); }
+        catch (Exception ex)
+        {
+            // Nunca tumbar la ejecución por la pantalla: se reintenta.
+            Log.Warning($"Pantalla del ICP: no se pudo abrir ({ex.Message}).");
+            _screen = null;
+        }
         if (_screen is null)
         {
-            if (!_warned) Log.Warning("Pantalla del ICP: no se encuentra el ICP (se reintenta cada 5 s).");
+            if (!_warned) Log.Warning("Pantalla del ICP: no se encuentra el ICP o no responde (se reintenta cada 5 s).");
             _warned = true;
         }
         else _warned = false;

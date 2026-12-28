@@ -125,7 +125,9 @@ public sealed class WinWingPanel : IWinWingLeds
         var device = DeviceList.Local.GetHidDevices(VendorId, productId)
             .FirstOrDefault(IsLedInterface);
         // HidSharp abre en modo compartido: SimAppPro sigue funcionando a la vez.
-        return device is not null && device.TryOpen(out var stream) ? new WinWingPanel(stream, productId, SafeName(device), SafeOutputLength(device)) : null;
+        if (device is null || !device.TryOpen(out var stream)) return null;
+        stream.WriteTimeout = 250; // el de serie (3 s) congelaría el bucle si el mando no responde
+        return new WinWingPanel(stream, productId, SafeName(device), SafeOutputLength(device));
     }
 
     /// <summary>Pone un LED (o la retroiluminación) al valor dado en el módulo indicado (por defecto el del PID).</summary>

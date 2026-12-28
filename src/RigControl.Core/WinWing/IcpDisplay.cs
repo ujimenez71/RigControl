@@ -35,14 +35,29 @@ public sealed class IcpDisplay : IIcpScreen
 
     private IcpDisplay(HidStream stream) => _stream = stream;
 
-    /// <summary>Abre el ICP (modo compartido) y manda el paquete inicial; null si no está.</summary>
+    /// <summary>Tiempo máximo por paquete: con el de serie de HidSharp (3 s) un ICP que no responde congela el bucle.</summary>
+    private const int WriteTimeoutMs = 250;
+
+    /// <summary>
+    /// Abre el ICP (modo compartido) y manda el paquete inicial; null si no está o no acepta la escritura
+    /// (15/12/2026: un ICP que no respondía tumbaba toda la ejecución al abrirlo).
+    /// </summary>
     public static IcpDisplay? TryOpen()
     {
         var device = DeviceList.Local.GetHidDevices(WinWingPanel.VendorId, ProductId)
             .FirstOrDefault(d => { try { return d.GetMaxOutputReportLength() == WinWingPanel.LongReportLength; } catch { return false; } });
         if (device is null || !device.TryOpen(out var stream)) return null;
+        stream.WriteTimeout = WriteTimeoutMs;
         var display = new IcpDisplay(stream);
-        display.WritePacket(0x02, 0, [0]);
+        try
+        {
+            display.WritePacket(0x02, 0, [0]);
+        }
+        catch (Exception)
+        {
+            display.Dispose();
+            return null;
+        }
         return display;
     }
 
